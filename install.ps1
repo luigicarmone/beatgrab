@@ -3,7 +3,7 @@
 #   powershell -ExecutionPolicy Bypass -File install.ps1 -Engine   engine only
 #
 # Plugin: uses dist\windows\BeatGrab.vst3 if present (e.g. from the GitHub Actions
-# build), otherwise compiles it (needs Visual Studio 2022 with "Desktop development with C++").
+# build), otherwise compiles it (needs Visual Studio 2022 or newer with "Desktop development with C++").
 param([switch]$Engine)
 $ErrorActionPreference = "Stop"
 Set-Location $PSScriptRoot
@@ -66,7 +66,7 @@ if (-not (Test-Path $vst)) {
         git clone --depth 1 --branch 8.0.10 https://github.com/juce-framework/JUCE.git JUCE
     }
     & $venvPy tools\build_ui.py
-    cmake -B build -G "Visual Studio 17 2022" -A x64
+    cmake -B build -A x64 "-DJUCE_WEBVIEW2_PACKAGE_LOCATION=$($nuget -replace '\\','/')"
     cmake --build build --config Release
     $vst = Join-Path $PSScriptRoot "build\BeatGrab_artefacts\Release\VST3\BeatGrab.vst3"
 }
