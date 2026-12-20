@@ -54,10 +54,14 @@ BeatGrabProcessor::BeatGrabProcessor()
         selectedId = history.getReference (0)["id"].toString();
 
     runCheck();
+    loadIgnored();
+    syncFolder();
+    startTimer (15000);
 }
 
 BeatGrabProcessor::~BeatGrabProcessor()
 {
+    stopTimer();
     onUiEvent = nullptr;
     currentTask.reset();
     utilityTask.reset();
@@ -152,7 +156,14 @@ File BeatGrabProcessor::getSettingsOutputDir() const
 void BeatGrabProcessor::setSettings (const var& s)
 {
     if (s.hasProperty ("outputDir") && s["outputDir"].toString().isNotEmpty())
+    {
         set (settings, "outputDir", s["outputDir"].toString());
+        saveSettings();
+        syncFolder();
+    }
+
+    if (s.hasProperty ("onboarded"))
+        set (settings, "onboarded", (bool) s["onboarded"]);
 
     if (s.hasProperty ("format"))
     {
@@ -211,16 +222,16 @@ void BeatGrabProcessor::removeEntry (const String& entryId, bool deleteFile)
         if (previewId == entryId)
             previewStop();
 
-        if (deleteFile)
-        {
-            File f (history.getReference (i)["file"].toString());
-            if (f.existsAsFile())
-                f.moveToTrash();
-        }
+        File f (history.getReference (i)["file"].toString());
+        if (deleteFile && f.existsAsFile())
+            f.moveToTrash();
+        else
+            ignoredFiles.addIfNotAlreadyThere (f.getFullPathName());
         history.remove (i);
         break;
     }
     saveHistory();
+    saveIgnored();
 
     if (selectedId == entryId)
         selectedId = history.isEmpty() ? String() : history.getReference (0)["id"].toString();
@@ -260,6 +271,105 @@ void BeatGrabProcessor::updateEntry (const String& entryId, const var& changes)
     }
     saveHistory();
     notifyState();
+}
+
+void BeatGrabProcessor::clearLibrary (bool deleteFiles)
+{
+    previewStop();
+    transport.setSource (nullptr);
+    readerSource.reset();
+    previewId = {};
+
+    reloadHistory();
+    int trashed = 0;
+    for (auto& e : history)
+    {
+        File f (e["file"].toString());
+        if (deleteFiles && f.existsAsFile())
+            trashed += f.moveToTrash() ? 1 : 0;
+        else
+            ignoredFiles.addIfNotAlreadyThere (f.getFullPathName());
+    }
+    history.clear();
+    saveHistory();
+    saveIgnored();
+    selectedId = {};
+
+    // drop queued folder analyses too
+    for (int i = jobs.size(); --i >= 0;)
+        if (jobs.getReference (i)["kind"].toString() == "analyze" && jobs.getReference (i)["status"].toString() == "queued")
+            jobs.remove (i);
+
+    auto toast = makeObject();
+    set (toast, "kind", "ok");
+    set (toast, "text", deleteFiles ? String::fromUTF8 ("Libreria svuotata, ") + String (trashed) + " file nel Cestino"
+                                    : String ("Libreria svuotata (i file restano nella cartella)"));
+    emit ("toast", toast);
+    notifyState();
+}
+
+void BeatGrabProcessor::loadIgnored()
+{
+    ignoredFiles.clear();
+    if (auto* arr = JSON::parse (getAppDir().getChildFile ("ignored.json")).getArray())
+        for (auto& v : *arr)
+            ignoredFiles.add (v.toString());
+}
+
+void BeatGrabProcessor::saveIgnored()
+{
+    Array<var> arr;
+    for (auto& s : ignoredFiles)
+        arr.add (s);
+    getAppDir().getChildFile ("ignored.json").replaceWithText (JSON::toString (var (arr)));
+}
+
+void BeatGrabProcessor::syncFolder()
+{
+    if (! setupInfo()["ok"])
+        return;
+
+    auto dir = getSettingsOutputDir();
+    if (! dir.isDirectory())
+        return;
+
+    reloadHistory();
+    StringArray known;
+    for (auto& e : history)
+        known.add (e["file"].toString());
+    for (auto& j : jobs)
+        if (j["kind"].toString() == "analyze")
+            known.add (j["file"].toString());
+
+    bool added = false;
+    const auto now = Time::getCurrentTime();
+    for (const auto& entry : RangedDirectoryIterator (dir, true, "*.wav;*.mp3;*.aif;*.aiff;*.flac;*.m4a;*.ogg",
+                                                      File::findFiles))
+    {
+        const auto f = entry.getFile();
+        const auto path = f.getFullPathName();
+        if (known.contains (path) || ignoredFiles.contains (path) || f.getFileName().startsWithChar ('.'))
+            continue;
+        if ((now - f.getLastModificationTime()).inSeconds() < 5)   // still being copied
+            continue;
+
+        auto job = makeObject();
+        set (job, "id", Uuid().toDashedString());
+        set (job, "kind", "analyze");
+        set (job, "file", path);
+        set (job, "title", f.getFileNameWithoutExtension());
+        set (job, "status", "queued");
+        set (job, "label", "In coda per l'analisi");
+        set (job, "pct", 0);
+        jobs.add (job);
+        added = true;
+    }
+
+    if (added)
+    {
+        startNextJob();
+        notifyState();
+    }
 }
 
 //==============================================================================
@@ -396,11 +506,14 @@ void BeatGrabProcessor::startNextJob()
     if (currentTask != nullptr)
         return;
 
+    var* next = nullptr;
     for (auto& j : jobs)
-    {
-        if (j["status"].toString() != "queued")
-            continue;
+        if (j["status"].toString() == "queued" && (next == nullptr || ((*next)["kind"].toString() == "analyze" && j["kind"].toString() != "analyze")))
+            next = &j;
 
+    if (next != nullptr)
+    {
+        auto& j = *next;
         auto* job = j.getDynamicObject();
         job->setProperty ("status", "running");
         job->setProperty ("label", String::fromUTF8 ("Avvio…"));
@@ -411,10 +524,12 @@ void BeatGrabProcessor::startNextJob()
         auto outDir = getSettingsOutputDir();
         outDir.createDirectory();
 
+        const bool analyze = j["kind"].toString() == "analyze";
         currentTask = std::make_unique<HelperTask> (
-            helperArgs ({ "download", "--url", j["url"].toString(),
-                          "--out", outDir.getFullPathName(),
-                          "--format", j["format"].toString() }),
+            analyze ? helperArgs ({ "analyze", "--file", j["file"].toString() })
+                    : helperArgs ({ "download", "--url", j["url"].toString(),
+                                    "--out", outDir.getFullPathName(),
+                                    "--format", j["format"].toString() }),
             [this, jobId] (const var& ev) { handleJobEvent (jobId, ev); },
             [this, jobId] (int code, bool cancelled) { handleJobDone (jobId, code, cancelled); });
         currentTask->start();
@@ -450,6 +565,11 @@ void BeatGrabProcessor::handleJobEvent (const String& jobId, const var& ev)
         job->setProperty ("duration", ev["duration"]);
         notifyState();
     }
+    else if (type == "db_info")
+    {
+        job->setProperty ("db", ev);
+        notifyState();
+    }
     else if (type == "text_info")
     {
         job->setProperty ("text", ev);
@@ -468,13 +588,19 @@ void BeatGrabProcessor::handleJobEvent (const String& jobId, const var& ev)
         history.insert (0, entry);
         saveHistory();
 
-        selectedId = entry["id"].toString();
         job->setProperty ("status", "done");
-
-        auto toast = makeObject();
-        set (toast, "kind", "ok");
-        set (toast, "text", "Pronto: " + entry["title"].toString());
-        emit ("toast", toast);
+        if (job->getProperty ("kind").toString() != "analyze")
+        {
+            selectedId = entry["id"].toString();
+            auto toast = makeObject();
+            set (toast, "kind", "ok");
+            set (toast, "text", "Pronto: " + entry["title"].toString());
+            emit ("toast", toast);
+        }
+        else if (selectedId.isEmpty())
+        {
+            selectedId = entry["id"].toString();
+        }
         notifyState();
     }
     else if (type == "error")
@@ -614,6 +740,8 @@ var BeatGrabProcessor::getUiState()
     set (obj, "engineBusy", engineBusy);
     set (obj, "engineMessage", engineMessage);
     set (obj, "jobs", var (jobs));
+    for (auto& e : history)
+        set (e, "missing", ! File (e["file"].toString()).existsAsFile());
     set (obj, "history", var (history));
     set (obj, "selectedId", selectedId);
     set (obj, "preview", getPreviewState());

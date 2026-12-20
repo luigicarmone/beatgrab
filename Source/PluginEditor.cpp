@@ -5,10 +5,10 @@ using namespace juce;
 
 namespace Palette
 {
-    const Colour bg      { 0xff24262c };
-    const Colour panel   { 0xff1b1d22 };
-    const Colour border  { 0xff3a3e47 };
-    const Colour text    { 0xffebe7df };
+    const Colour bg      { 0xff0b0c10 };
+    const Colour panel   { 0xff17181d };
+    const Colour border  { 0xff2c2d34 };
+    const Colour text    { 0xfff4f2ee };
     const Colour muted   { 0xffa3a39f };
     const Colour accent  { 0xffffb547 };
 }
@@ -50,7 +50,7 @@ void DragBar::paint (Graphics& g)
     const bool lit = active && (hover || dragging);
 
     g.setColour (lit ? Palette::accent.withAlpha (0.10f) : Palette::panel);
-    g.fillRoundedRectangle (area, 10.0f);
+    g.fillRoundedRectangle (area, 14.0f);
 
     Path outline;
     outline.addRoundedRectangle (area.reduced (0.5f), 10.0f);
@@ -266,6 +266,18 @@ WebBrowserComponent::Options BeatGrabEditor::makeOptions()
         {
             if (a.size() > 1)
                 proc.updateEntry (str (a, 0), a[1]);
+            done ({});
+        })
+
+        .withNativeFunction ("clearLibrary", [this] (const Array<var>& a, NF done)
+        {
+            proc.clearLibrary (! a.isEmpty() && (bool) a[0]);
+            done ({});
+        })
+
+        .withNativeFunction ("sync", [this] (const Array<var>&, NF done)
+        {
+            proc.syncFolder();
             done ({});
         })
 

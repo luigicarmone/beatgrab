@@ -5,7 +5,8 @@
 
 /** Owns the beat library (shared on disk between instances), the download
     queue and a small preview player whose audio goes to the plugin output. */
-class BeatGrabProcessor : public juce::AudioProcessor
+class BeatGrabProcessor : public juce::AudioProcessor,
+                          private juce::Timer
 {
 public:
     BeatGrabProcessor();
@@ -46,6 +47,8 @@ public:
     void dismissJob (const juce::String& jobId);
     void selectEntry (const juce::String& entryId);
     void removeEntry (const juce::String& entryId, bool deleteFile);
+    void clearLibrary (bool deleteFiles);
+    void syncFolder();   // adds audio files found in the beats folder
     void updateEntry (const juce::String& entryId, const juce::var& changes);   // manual BPM / key
     void setSettings (const juce::var& settings);
     void updateEngine();
@@ -66,6 +69,10 @@ public:
     static juce::File getHelperScript();
 
 private:
+    void timerCallback() override { syncFolder(); }
+    void loadIgnored();
+    void saveIgnored();
+    juce::StringArray ignoredFiles;   // removed from the library on purpose: sync skips them
     void loadSettings();
     void saveSettings();
     void reloadHistory();

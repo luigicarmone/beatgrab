@@ -340,6 +340,86 @@ def waveform_peaks(y, n=360):
     return [round(float(p), 3) for p in peaks]
 
 
+# ------------------------------------------------------- online database ---
+# Official songs (not "type beats") are often in public catalogues. Deezer finds
+# the track and its ISRC; ReccoBeats (an open replacement for Spotify's audio
+# features) gives tempo and key for that exact ISRC. Coverage is partial.
+UA = {"Accept": "application/json", "User-Agent": "BeatGrab/1.0"}
+BEAT_WORDS = re.compile(r"type\s*beat|instrumental|\bbeat\b|free for|\binstru\b", re.I)
+JUNK = re.compile(r"[\(\[](?:official|video|audio|lyrics?|visualizer|prod|explicit|clip|testo)[^\)\]]*[\)\]]", re.I)
+
+
+def _get_json(url, timeout=8):
+    import urllib.request
+    req = urllib.request.Request(url, headers=UA)
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return json.load(r)
+
+
+def _norm(s):
+    import unicodedata
+    s = (s or "").lower().replace("ø", "o").replace("º", "").replace("°", "")
+    s = unicodedata.normalize("NFKD", s).encode("ascii", "ignore").decode()
+    return re.sub(r"[^a-z0-9]", "", s)
+
+
+def song_query(title, artist=None, track=None):
+    """Best-effort 'artist title' query from YouTube metadata, or None for beats."""
+    if not title or BEAT_WORDS.search(title):
+        return None
+    if artist and track:
+        return f"{artist.split(',')[0]} {track}"
+    t = JUNK.sub("", title)
+    t = re.sub(r"\s*-\s*\d{2,3}(?:\.\d)?\s*BPM.*$", "", t, flags=re.I)   # our own file names
+    t = re.sub(r"[\"“”«»|]", " ", t)
+    t = re.sub(r"\s+", " ", t).strip(" -")
+    return t or None
+
+
+def db_lookup(title, artist=None, track=None):
+    from urllib.parse import urlencode
+
+    q = song_query(title, artist, track)
+    if not q:
+        return None
+    try:
+        hits = _get_json("https://api.deezer.com/search?" + urlencode({"q": q, "limit": 5})).get("data") or []
+        qn = _norm(q)
+        hit = next((h for h in hits if _norm(h["artist"]["name"]) in qn and _norm(h["title"])[:6] in qn), None)
+        if not hit:
+            return {"found": False, "query": q}
+        dz = _get_json(f"https://api.deezer.com/track/{hit['id']}")
+        isrc, dz_artist, dz_title = dz.get("isrc"), dz["artist"]["name"], dz["title"]
+        out = {"found": False, "query": q, "artist": dz_artist, "track": dz_title, "isrc": isrc,
+               "deezer": dz.get("link")}
+        if dz.get("bpm"):
+            out.update(found=True, bpm=round(float(dz["bpm"]), 1), source="Deezer")
+        artists = _get_json("https://api.reccobeats.com/v1/artist/search?" +
+                            urlencode({"searchText": dz_artist, "size": 8})).get("content") or []
+        for a in artists:
+            if _norm(a["name"]) != _norm(dz_artist):
+                continue
+            for page in range(4):
+                tr = _get_json(f"https://api.reccobeats.com/v1/artist/{a['id']}/track?size=50&page={page}")
+                for t in tr.get("content") or []:
+                    if (isrc and t.get("isrc") == isrc) or _norm(t.get("trackTitle")) == _norm(dz_title):
+                        f = (_get_json("https://api.reccobeats.com/v1/audio-features?ids=" + t["id"]).get("content") or [None])[0]
+                        if f and f.get("tempo"):
+                            bpm = float(f["tempo"])
+                            r = round(bpm)
+                            out.update(found=True, bpm=int(r) if abs(bpm - r) < 0.35 else round(bpm, 1),
+                                       source="Spotify via ReccoBeats")
+                            if f.get("key", -1) >= 0:
+                                out["key"] = key_info(int(f["key"]), f.get("mode") == 0)
+                        return out
+                if page + 1 >= (tr.get("totalPages") or 1):
+                    break
+        return out
+    except Exception as e:  # noqa: BLE001  (network is optional)
+        print("[db] lookup failed:", e, file=sys.stderr)
+        return None
+
+
 # ------------------------------------------------------------ download -----
 CLEAN_TAGS = re.compile(r"[\[\(【](?:free|free for profit|free download|sold|\d{2,3}\s*bpm)[^\]\)】]*[\]\)】]", re.I)
 
@@ -444,6 +524,12 @@ def cmd_download(url, out_dir, fmt):
                  duration=info.get("duration"), webpage_url=info.get("webpage_url") or url)
             text = parse_text(title, description)
             emit("text_info", **{k: v for k, v in text.items() if v is not None})
+            db = None
+            if not (text.get("bpm") and text.get("key")) and song_query(title, info.get("artist"), info.get("track")):
+                stage("database", "Cerco il brano nel database online…")
+                db = db_lookup(title, info.get("artist"), info.get("track"))
+                if db:
+                    emit("db_info", **db)
 
             stage("downloading", "Download audio…")
             ydl.process_ie_result(info, download=True)
@@ -458,8 +544,10 @@ def cmd_download(url, out_dir, fmt):
 
     analysis = analyze_file(src)
 
-    bpm = text.get("bpm") or analysis["bpm"]
-    key = (text.get("key") or analysis["key"])["key"]
+    dbf = db if db and db.get("found") else {}
+    bpm = text.get("bpm") or dbf.get("bpm") or analysis["bpm"]
+    key_obj = text.get("key") or dbf.get("key") or analysis["key"]
+    key = key_obj["key"]
     bpm_s = (str(int(bpm)) if float(bpm).is_integer() else str(bpm))
     name = f"{clean_title(title)} - {bpm_s} BPM {key}.{fmt}"
     dest = unique_path(os.path.join(out_dir, name))
@@ -470,8 +558,8 @@ def cmd_download(url, out_dir, fmt):
          file=dest, title=title, uploader=info.get("uploader") or info.get("channel"),
          url=info.get("webpage_url") or url, thumbnail=info.get("thumbnail"),
          description=description, format=fmt,
-         text=text, analysis=analysis,
-         bpm=bpm, key=(text.get("key") or analysis["key"]))
+         text=text, analysis=analysis, db=db,
+         bpm=bpm, key=key_obj)
 
 
 def _friendly_error(msg):
@@ -490,9 +578,25 @@ def _friendly_error(msg):
 
 
 def cmd_analyze(path):
+    """A file the user put in the beats folder: BPM/key from its name if present,
+    the online database for official songs, then the audio analysis."""
+    stem = os.path.splitext(os.path.basename(path))[0]
+    text = parse_text(stem, "")
+    for k in ("bpm_source", "key_source"):
+        if k in text:
+            text[k] = "filename"
+    db = None
+    if not (text.get("bpm") and text.get("key")) and song_query(stem):
+        stage("database", "Cerco il brano nel database online…")
+        db = db_lookup(stem)
     analysis = analyze_file(path)
-    emit("result", file=path, title=os.path.splitext(os.path.basename(path))[0], analysis=analysis,
-         text={}, bpm=analysis["bpm"], key=analysis["key"])
+    dbf = db if db and db.get("found") else {}
+    title = re.sub(r"\s*-\s*\d{2,3}(?:\.\d)?\s*BPM\b.*$", "", stem, flags=re.I).strip() or stem
+    emit("result", file=path, title=title, uploader=None, url=None, thumbnail=None, description="",
+         format=os.path.splitext(path)[1].lstrip(".").lower(), local=True,
+         text={k: v for k, v in text.items() if v is not None}, analysis=analysis, db=db,
+         bpm=text.get("bpm") or dbf.get("bpm") or analysis["bpm"],
+         key=text.get("key") or dbf.get("key") or analysis["key"])
 
 
 def cmd_check():
