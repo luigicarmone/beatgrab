@@ -862,8 +862,8 @@ function setupHtml() {
   return `<div class="empty"><div style="max-width:460px">
     <div class="big">Manca il motore di download</div>
     <p>${LANG === "en"
-      ? `It only needs installing once: ${isWin() ? "open PowerShell in the BeatGrab folder and run <b>install.ps1</b>" : "open <b>Installa BeatGrab.command</b>, or run <b>./install.sh</b> in the project folder"}.`
-      : `Va installato una volta sola: ${isWin() ? "apri PowerShell nella cartella di BeatGrab ed esegui <b>install.ps1</b>" : "apri <b>Installa BeatGrab.command</b>, oppure esegui <b>./install.sh</b> nella cartella del progetto"}.`}</p>
+      ? `It only needs installing once: in the BeatGrab folder you downloaded, double-click <b>${isWin() ? "Install BeatGrab.bat" : "Install BeatGrab.command"}</b>.`
+      : `Va installato una volta sola: nella cartella di BeatGrab che hai scaricato fai doppio clic su <b>${isWin() ? "Install BeatGrab.bat" : "Install BeatGrab.command"}</b>.`}</p>
     <p style="margin-top:18px"><button class="btn primary" id="recheck">Controlla di nuovo</button></p>
   </div></div>`;
 }

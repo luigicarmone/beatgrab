@@ -5,7 +5,7 @@ tonalità e lo trascini dentro FL Studio.
 
 Installazione (una volta sola)
 ------------------------------
-1. Fai doppio clic su "Installa BeatGrab.command".
+1. Fai doppio clic su "Install BeatGrab.command".
 
    Se macOS dice che non può aprirlo perché lo sviluppatore non è verificato:
    Impostazioni di Sistema > Privacy e sicurezza > in fondo "Apri comunque".
@@ -21,7 +21,9 @@ Uso
 ---
 - Copia il link del beat su YouTube e premi "Incolla" nel plugin.
 - Trascina il beat dalla barra in basso del plugin nella Playlist.
-- I file finiscono in Musica/BeatGrab (si cambia dalle Impostazioni).
+- I file finiscono in Musica/BeatGrab (si cambia dalle Impostazioni). Tutto quello che
+  metti in quella cartella entra in libreria.
+- La lingua segue quella del sistema; si cambia dalle Impostazioni.
 - Se un giorno YouTube smette di scaricare: Impostazioni > Aggiorna motore.
 
 I beat "free" su YouTube di solito sono gratis solo per uso non commerciale:

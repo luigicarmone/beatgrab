@@ -1,5 +1,5 @@
 #!/bin/bash
-# Crea dist/BeatGrab-mac.zip da passare ad altri: plugin universali (Apple Silicon
+# Crea dist/BeatGrab-mac.zip (anche la release su GitHub usa questo script): plugin universali (Apple Silicon
 # e Intel) già compilati + installer che non richiede Homebrew né Xcode.
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -14,8 +14,8 @@ rm -rf dist && mkdir -p "$OUT/engine"
 cp -R "$ART/VST3/BeatGrab.vst3" "$ART/AU/BeatGrab.component" "$OUT/"
 codesign --force --deep -s - "$OUT/BeatGrab.vst3" "$OUT/BeatGrab.component"
 cp helper/beatgrab_helper.py "$OUT/engine/"
-cp "packaging/mac/Installa BeatGrab.command" packaging/mac/LEGGIMI.txt "$OUT/"
+cp "packaging/mac/Install BeatGrab.command" packaging/mac/README.txt packaging/mac/LEGGIMI.txt "$OUT/"
 
-(cd dist && ditto -c -k --keepParent BeatGrab BeatGrab-mac.zip)
+(cd dist && ditto -c -k --norsrc --keepParent BeatGrab BeatGrab-mac.zip)
 lipo -archs "$OUT/BeatGrab.vst3/Contents/MacOS/BeatGrab"
 du -h dist/BeatGrab-mac.zip

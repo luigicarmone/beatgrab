@@ -1,4 +1,5 @@
 #!/bin/bash
+# BeatGrab: installs the plugin and the download engine. No Homebrew needed.
 # BeatGrab: installa il plugin e il motore di download. Non serve Homebrew.
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -12,12 +13,12 @@ mkdir -p "$PLUG/VST3" "$PLUG/Components"
 rm -rf "$PLUG/VST3/BeatGrab.vst3" "$PLUG/Components/BeatGrab.component"
 cp -R BeatGrab.vst3 "$PLUG/VST3/"
 cp -R BeatGrab.component "$PLUG/Components/"
-# Non è firmato da uno sviluppatore Apple: togliamo la quarantena, altrimenti macOS lo blocca.
+# Not signed by an Apple developer: remove the quarantine flag or macOS blocks it.
 xattr -dr com.apple.quarantine "$PLUG/VST3/BeatGrab.vst3" "$PLUG/Components/BeatGrab.component" 2>/dev/null || true
 killall -9 AudioComponentRegistrar 2>/dev/null || true
-echo "   installato in $PLUG"
+echo "   -> $PLUG"
 
-step "2/3  Motore di download (Python, yt-dlp, ffmpeg): qualche minuto la prima volta"
+step "2/3  Download engine / Motore di download (Python, yt-dlp, ffmpeg): a few minutes the first time / qualche minuto la prima volta"
 mkdir -p "$APP"
 UV="$(command -v uv || true)"
 if [ -z "$UV" ]; then
@@ -30,19 +31,22 @@ export UV_PYTHON_INSTALL_DIR="$APP/python"
 "$UV" pip install -q --python "$APP/venv/bin/python" -U "yt-dlp[default]" librosa numpy soundfile imageio-ffmpeg deno
 cp engine/beatgrab_helper.py "$APP/beatgrab_helper.py"
 
-step "3/3  Controllo"
+step "3/3  Check / Controllo"
 if "$APP/venv/bin/python" -I "$APP/beatgrab_helper.py" check | grep -q '"ok": true'; then
-  echo "   tutto pronto"
+  echo "   all set / tutto pronto"
 else
-  echo "   qualcosa non va: manda questo messaggio a chi ti ha dato BeatGrab"
+  echo "   something went wrong: send this window to whoever gave you BeatGrab"
+  echo "   qualcosa non va: manda questa finestra a chi ti ha dato BeatGrab"
   exit 1
 fi
 
 cat <<'MSG'
 
-Fatto. Ora in FL Studio:
-  Options > Manage plugins > Find installed plugins
+Done. In FL Studio: Options > Manage plugins > Find installed plugins,
+then add BeatGrab from the Channel Rack (it's an instrument).
+
+Fatto. In FL Studio: Options > Manage plugins > Find installed plugins,
 poi aggiungi BeatGrab dal Channel Rack (è uno strumento).
 
 MSG
-read -n 1 -s -r -p "Premi un tasto per chiudere"
+[ -n "${BEATGRAB_NOPAUSE:-}" ] || read -n 1 -s -r -p "Press any key to close / Premi un tasto per chiudere"

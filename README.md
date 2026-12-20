@@ -1,38 +1,82 @@
 # BeatGrab
 
-Plugin (VST3 / AU / Standalone) per FL Studio: incolli il link di un beat su YouTube,
-lui scarica WAV o MP3, legge BPM e tonalità da titolo e descrizione, li verifica
-analizzando l'audio e ti fa trascinare il file nella Playlist.
+**Paste a YouTube link, get the beat in FL Studio with its BPM and key.**
+A free VST3 / AU plugin: it downloads WAV or MP3, reads BPM and key from the video's title
+and description, checks them against the audio (and an online database for official songs),
+and lets you drag the file straight into the Playlist.
 
-## Installazione (macOS)
+![BeatGrab](docs/screenshot.jpg)
 
-    ./install.sh            # motore + compilazione e installazione del plugin
-    ./install.sh --engine   # solo il motore (dopo aver modificato helper/)
+## Download
 
-## Installazione (Windows)
+| | |
+|---|---|
+| **macOS** (Apple Silicon and Intel, VST3 + AU) | [BeatGrab-mac.zip](https://github.com/luigicarmone/beatgrab/releases/latest/download/BeatGrab-mac.zip) |
+| **Windows** (64-bit, VST3) | [BeatGrab-windows.zip](https://github.com/luigicarmone/beatgrab/releases/latest/download/BeatGrab-windows.zip) |
 
-    powershell -ExecutionPolicy Bypass -File install.ps1
+All versions: [Releases](https://github.com/luigicarmone/beatgrab/releases).
 
-Installa Python, ffmpeg e deno con winget, prepara il motore in `%APPDATA%\BeatGrab` e
-installa il VST3 (chiede i permessi di amministratore solo per copiarlo in
-`C:\Program Files\Common Files\VST3`). Se in `dist\windows\` c'è già `BeatGrab.vst3`
-(scaricato dalla build GitHub Actions in `.github/workflows/build.yml`) usa quello, altrimenti
-lo compila: in quel caso serve Visual Studio 2022 con "Sviluppo di applicazioni desktop C++".
+### Install
 
-Poi in FL Studio: *Options > Manage plugins > Find installed plugins* e aggiungi
-**BeatGrab** al Channel Rack.
+1. Unzip, then double-click **Install BeatGrab.command** (Mac) or **Install BeatGrab.bat** (Windows).
+   It installs the plugin and the download engine (Python, yt-dlp, ffmpeg) in a few minutes. Internet needed, nothing else.
+2. In FL Studio: *Options > Manage plugins > Find installed plugins*, then add **BeatGrab** from the Channel Rack.
 
-## Struttura
+The plugin isn't signed by Apple or Microsoft, so the first time you open the installer:
 
-- `helper/beatgrab_helper.py`: motore (yt-dlp, ffmpeg, librosa). Comunica col plugin
-  tramite righe JSON su stdout. Si installa in `~/Library/Application Support/BeatGrab`,
-  dove stanno anche libreria (`history.json`), impostazioni e `helper.log`.
-- `Source/`: plugin JUCE. Il processor gestisce coda, libreria e anteprima audio;
-  l'editor ospita la WebView e la barra nativa di trascinamento.
-- `ui/src/index.html`: interfaccia. `./build_ui.sh` incorpora i font in `ui/index.html`,
-  il file che viene compilato nel plugin.
+- **Mac**: if macOS blocks it, *System Settings > Privacy & Security > Open Anyway*.
+- **Windows**: on "Windows protected your PC", *More info > Run anyway*, then allow it to copy the plugin into `C:\Program Files\Common Files\VST3`.
 
-Sviluppo dell'interfaccia: apri `ui/index.html` nel browser (dati di prova), oppure avvia
-il plugin con `BEATGRAB_UI_DIR=$PWD/ui` per caricarla dal disco senza ricompilare.
+### What it does
 
-Font del display: DSEG di keshikan (SIL Open Font License, vedi `ui/fonts/`).
+- Downloads WAV or MP3 into your beats folder; the clipboard link is offered automatically, or drag the link into the window.
+- BPM, key and Camelot code, with where each value came from (title, description, online database, audio analysis) and a warning when they disagree.
+- "Not right?": alternative tempos (half, double, 2:3), relative key, tap tempo.
+- A library synced with the beats folder: any audio file you drop there gets analysed. Filter by BPM range, key, Camelot-compatible keys.
+- Preview inside the plugin, drag bar into FL Studio.
+- English and Italian, following the system language (change it in Settings).
+
+"Free" beats on YouTube are usually free for non-commercial use only: if you release a song,
+buy the license from the producer. The plugin shows the license lines it finds in the description.
+
+---
+
+## Italiano
+
+**Incolli il link di YouTube, ti ritrovi il beat in FL Studio con BPM e tonalità.**
+
+**Download:** [Mac](https://github.com/luigicarmone/beatgrab/releases/latest/download/BeatGrab-mac.zip) (Apple Silicon e Intel, VST3 + AU) ·
+[Windows](https://github.com/luigicarmone/beatgrab/releases/latest/download/BeatGrab-windows.zip) (64 bit, VST3)
+
+1. Estrai lo zip e fai doppio clic su **Install BeatGrab.command** (Mac) o **Install BeatGrab.bat** (Windows):
+   installa il plugin e il motore di download in qualche minuto. Serve solo internet.
+2. In FL Studio: *Options > Manage plugins > Find installed plugins* e aggiungi **BeatGrab** dal Channel Rack.
+
+Il plugin non è firmato da Apple o Microsoft. Su Mac, se viene bloccato: *Impostazioni di Sistema >
+Privacy e sicurezza > Apri comunque*. Su Windows, a "PC protetto da Windows": *Ulteriori informazioni > Esegui comunque*.
+
+---
+
+## Development
+
+    ./install.sh            # macOS: engine + build and install the plugin (needs Xcode and Homebrew)
+    ./install.sh --engine   # engine only (after editing helper/)
+    ./make_dist.sh          # macOS package in dist/BeatGrab-mac.zip
+
+Windows, building from source: `powershell -ExecutionPolicy Bypass -File install.ps1`
+(needs Visual Studio 2022 with "Desktop development with C++").
+
+Releases: push a tag (`git tag v1.0.1 && git push origin v1.0.1`). `.github/workflows/release.yml`
+builds both packages, runs their installers on the CI machines and publishes them.
+
+- `helper/beatgrab_helper.py`: the engine (yt-dlp, ffmpeg, librosa). Talks to the plugin over JSON
+  lines on stdout. Lives in `~/Library/Application Support/BeatGrab` (`%APPDATA%\BeatGrab` on Windows),
+  next to the library (`history.json`), settings and `helper.log`.
+- `Source/`: the JUCE plugin. The processor handles queue, library, folder sync and preview;
+  the editor hosts the WebView and the native drag bar.
+- `ui/src/index.html`: the interface. `./build_ui.sh` writes `ui/index.html`, the file compiled into
+  the plugin. Open it in a browser for mock data (`#en`, `#lib`, `#empty`, `#tour`), or run the plugin
+  with `BEATGRAB_UI_DIR=$PWD/ui` to load it from disk without rebuilding.
+- `packaging/`: installers and readme files that go into the release zips.
+
+License: MIT.

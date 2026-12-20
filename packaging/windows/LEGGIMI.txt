@@ -1,0 +1,33 @@
+BeatGrab
+========
+Incolli il link di un beat su YouTube: lo scarica in WAV o MP3, ti dice BPM e
+tonalità e lo trascini dentro FL Studio.
+
+Installazione (una volta sola)
+------------------------------
+1. Estrai prima la cartella (tasto destro sullo zip > Estrai tutto).
+2. Fai doppio clic su "Install BeatGrab.bat".
+
+   Se Windows dice "PC protetto da Windows": Ulteriori informazioni > Esegui comunque.
+   Quando te lo chiede, consenti le modifiche: serve solo per copiare il plugin in
+   C:\Program Files\Common Files\VST3.
+
+3. Aspetta la fine (serve internet, qualche minuto la prima volta).
+
+4. In FL Studio: Options > Manage plugins > Find installed plugins,
+   poi aggiungi BeatGrab dal Channel Rack.
+
+Uso
+---
+- Copia il link del beat su YouTube e premi "Incolla" nel plugin.
+- Trascina il beat dalla barra in basso del plugin nella Playlist.
+- I file finiscono in Musica\BeatGrab (si cambia dalle Impostazioni). Tutto quello che
+  metti in quella cartella entra in libreria.
+- La lingua segue quella del sistema; si cambia dalle Impostazioni.
+- Se un giorno YouTube smette di scaricare: Impostazioni > Aggiorna motore.
+
+I beat "free" su YouTube di solito sono gratis solo per uso non commerciale:
+se pubblichi una canzone, compra la licenza dal producer (il plugin mostra le
+righe della descrizione che ne parlano).
+
+Codice sorgente: https://github.com/luigicarmone/beatgrab

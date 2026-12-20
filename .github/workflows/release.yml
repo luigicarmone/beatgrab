@@ -1,0 +1,92 @@
+# Push a tag like v1.0.0: builds the Mac and Windows packages, runs their installers
+# on the CI machines as a smoke test, and attaches the zips to a GitHub release.
+# README links point at releases/latest/download/<zip>, so they always get the newest one.
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: JUCE
+        run: git clone --depth 1 --branch 8.0.10 https://github.com/juce-framework/JUCE.git JUCE
+      - name: Package (universal, ad-hoc signed)
+        run: ./make_dist.sh
+      - name: Smoke test the installer
+        run: |
+          mkdir -p "$RUNNER_TEMP/t" && cd "$RUNNER_TEMP/t"
+          ditto -x -k "$GITHUB_WORKSPACE/dist/BeatGrab-mac.zip" .
+          BEATGRAB_NOPAUSE=1 bash "BeatGrab/Install BeatGrab.command"
+          test -d "$HOME/Library/Audio/Plug-Ins/VST3/BeatGrab.vst3"
+          test -d "$HOME/Library/Audio/Plug-Ins/Components/BeatGrab.component"
+      - uses: actions/upload-artifact@v5
+        with:
+          name: mac
+          path: dist/BeatGrab-mac.zip
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: JUCE
+        run: git clone --depth 1 --branch 8.0.10 https://github.com/juce-framework/JUCE.git JUCE
+      - name: WebView2 SDK
+        shell: pwsh
+        run: |
+          $wv = Join-Path $env:USERPROFILE "AppData\Local\PackageManagement\NuGet\Packages\Microsoft.Web.WebView2.1.0.1901.177"
+          New-Item -ItemType Directory -Force $wv | Out-Null
+          Invoke-WebRequest "https://www.nuget.org/api/v2/package/Microsoft.Web.WebView2/1.0.1901.177" -OutFile webview2.zip
+          Expand-Archive webview2.zip -DestinationPath $wv -Force
+      - name: Build
+        shell: pwsh
+        run: |
+          python tools/build_ui.py
+          $wvroot = Join-Path $env:USERPROFILE "AppData\Local\PackageManagement\NuGet\Packages"
+          cmake -B build -A x64 "-DJUCE_WEBVIEW2_PACKAGE_LOCATION=$($wvroot -replace '\\','/')"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cmake --build build --config Release --target BeatGrab_VST3
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Package
+        shell: pwsh
+        run: |
+          $pkg = "dist\BeatGrab"
+          New-Item -ItemType Directory -Force "$pkg\engine" | Out-Null
+          Copy-Item -Recurse "build\BeatGrab_artefacts\Release\VST3\BeatGrab.vst3" $pkg
+          Copy-Item "helper\beatgrab_helper.py" "$pkg\engine\"
+          Copy-Item "packaging\windows\*" $pkg
+          Compress-Archive -Path $pkg -DestinationPath "dist\BeatGrab-windows.zip" -Force
+      - name: Smoke test the installer
+        shell: pwsh
+        run: |
+          $t = Join-Path $env:RUNNER_TEMP "t"
+          Expand-Archive "dist\BeatGrab-windows.zip" -DestinationPath $t -Force
+          powershell -NoProfile -ExecutionPolicy Bypass -File "$t\BeatGrab\install.ps1" -NoPause
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not (Test-Path "$env:CommonProgramFiles\VST3\BeatGrab.vst3")) { throw "VST3 not installed" }
+      - uses: actions/upload-artifact@v5
+        with:
+          name: windows
+          path: dist/BeatGrab-windows.zip
+
+  release:
+    needs: [mac, windows]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            BeatGrab-mac.zip
+            BeatGrab-windows.zip
+          generate_release_notes: true
