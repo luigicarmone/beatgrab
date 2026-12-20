@@ -4,3 +4,4 @@ build_config.log
 __pycache__/
 build-universal/
 dist/
+.DS_Store
