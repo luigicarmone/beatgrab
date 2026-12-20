@@ -98,7 +98,7 @@ BPM_PATTERNS = [
     re.compile(r"(?<![\d.])(\d{2,3}(?:[.,]\d{1,2})?)\s*-?\s*b\.?p\.?m\b", re.I),
     re.compile(r"\b(?:bpm|tempo)\s*(?:[:=\-–|@]|is)?\s*(\d{2,3}(?:[.,]\d{1,2})?)(?!\d)", re.I),
 ]
-_NOTE = r"([A-G])\s*(#|♯|b|♭|sharp|flat)?"
+_NOTE = r"([A-G])[\s-]*(#|♯|b|♭|sharp|flat|diesis|bemolle)?"
 _QUALITY = r"(major|minor|maj|min|maggiore|minore|moll|dur|m(?![a-z]))?"
 KEY_LABELED = re.compile(
     r"\b(?:key|scale|tonalit[aà]|chiave|tonalidad|tonart)\s*(?:[:=\-–|]|is|in)?\s*" + _NOTE + r"\s*-?\s*" + _QUALITY,
@@ -107,16 +107,18 @@ KEY_LABELED = re.compile(
 # Unlabeled key token, e.g. "F#m", "C minor", "Ab maj". Needs a quality to avoid
 # matching plain words. Note letter must be uppercase.
 KEY_TOKEN = re.compile(
-    r"(?<![A-Za-z0-9#])([A-G])\s?(#|♯|b|♭)?\s?-?\s?(major|minor|maj|min|maggiore|minore|m)(?![A-Za-z])"
+    r"(?<![A-Za-z0-9#])((?-i:[A-G]))[\s-]?(#|♯|b|♭|sharp|flat|diesis|bemolle)?\s?-?\s?"
+    r"(major|minor|maj|min|maggiore|minore|m)(?![A-Za-z])",
+    re.I,
 )
 
 
 def _parse_key(note, accidental, quality):
     base = note.upper()
     acc = (accidental or "").lower()
-    if acc in ("#", "♯", "sharp"):
+    if acc in ("#", "♯", "sharp", "diesis"):
         base += "#"
-    elif acc in ("b", "♭", "flat"):
+    elif acc in ("b", "♭", "flat", "bemolle"):
         base += "B"
     pc = NOTE_INDEX.get(base)
     if pc is None:
@@ -126,8 +128,23 @@ def _parse_key(note, accidental, quality):
     return key_info(pc, minor), bool(q)
 
 
+SOLFEGE = {"do": "C", "re": "D", "mi": "E", "fa": "F", "sol": "G", "la": "A", "si": "B"}
+SOLFEGE_KEY = re.compile(
+    r"\b(do|re|mi|fa|sol|la|si)[\s-]*(diesis|bemolle|#|b)?[\s-]*(maggiore|minore|magg\.?|min\.?)(?![a-z])", re.I)
+
+
+def _solfege_to_letters(text):
+    """'Fa diesis minore' -> 'F# minor' (only with an explicit major/minor)."""
+    def sub(m):
+        acc = {"diesis": "#", "#": "#", "bemolle": "b", "b": "b"}.get((m.group(2) or "").lower(), "")
+        minor = m.group(3).lower().startswith("min")
+        return SOLFEGE[m.group(1).lower()] + acc + (" minor" if minor else " major")
+    return SOLFEGE_KEY.sub(sub, text or "")
+
+
 def parse_text(title, description):
     """Return {'bpm': float|None, 'key': dict|None, 'bpm_source': str, 'key_source': str}."""
+    title, description = _solfege_to_letters(title), _solfege_to_letters(description)
     found = {"bpm": None, "key": None, "bpm_snippet": None, "key_snippet": None}
     sources = [("title", title or ""), ("description", description or "")]
 
