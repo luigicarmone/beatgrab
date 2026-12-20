@@ -1,0 +1,853 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BeatGrab</title>
+<style>
+@font-face { font-family: "Seg7"; src: url(data:font/woff2;base64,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) format("woff2"); font-display: block; }
+@font-face { font-family: "Seg14"; src: url(data:font/woff2;base64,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) format("woff2"); font-display: block; }
+
+:root {
+  --chassis: #24262c;      /* anodised graphite */
+  --rail: #2d3037;         /* raised surfaces */
+  --groove: #1b1d22;       /* inset areas */
+  --edge: #3a3e47;
+  --ink: #ebe7df;
+  --ink-soft: #a3a39f;
+  --ink-faint: #6f727a;
+  --lcd: #1c160c;
+  --lcd-glow: #ffb547;
+  --lcd-ghost: rgba(255, 181, 71, 0.07);
+  --led-ok: #78d69a;
+  --led-warn: #ff7b6b;
+  --key: #ffd28a;
+  --ui: -apple-system, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+  --r-sm: 6px;
+  --r-md: 10px;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  background: var(--chassis);
+  color: var(--ink);
+  font: 13px/1.45 var(--ui);
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+}
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--lcd-glow); outline-offset: 2px; }
+.hidden { display: none !important; }
+
+/* ---------------------------------------------------------------- shell */
+.app { height: 100vh; display: grid; grid-template-rows: auto auto 1fr; }
+
+header.top {
+  display: flex; align-items: center; gap: 14px;
+  padding: 8px 14px 8px 18px;
+}
+.brand { font-weight: 800; font-size: 13px; letter-spacing: .01em; }
+.engine { display: flex; align-items: center; gap: 7px; color: var(--ink-faint); font-size: 12px; }
+.led { width: 7px; height: 7px; border-radius: 50%; background: #4a4d55; flex: none; }
+.led.on { background: var(--led-ok); box-shadow: 0 0 6px var(--led-ok); }
+.led.warn { background: var(--led-warn); box-shadow: 0 0 6px var(--led-warn); }
+.led.busy { background: var(--lcd-glow); box-shadow: 0 0 6px var(--lcd-glow); animation: blink 1s steps(2) infinite; }
+@keyframes blink { 50% { opacity: .25; } }
+.spacer { flex: 1; }
+
+.btn {
+  border: 1px solid #17181c; border-radius: 3px; padding: 4px 10px; white-space: nowrap; font-size: 12px;
+  background: linear-gradient(#383b43, #2c2f35);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.07), 0 1px 1px rgba(0,0,0,.35);
+}
+.btn:hover { background: linear-gradient(#40444c, #32353c); }
+.btn:active { background: #2a2c32; box-shadow: inset 0 1px 2px rgba(0,0,0,.5); }
+.btn.ghost { background: transparent; border-color: transparent; box-shadow: none; color: var(--ink-soft); }
+.btn.ghost:hover { background: transparent; color: var(--ink); }
+.btn.primary { background: linear-gradient(#ffc15f, #f0a030); border-color: #7a5310; color: #241a06; font-weight: 700; box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 1px 1px rgba(0,0,0,.35); }
+.btn.primary:hover { background: linear-gradient(#ffcb75, #f5aa3d); }
+.btn:disabled { opacity: .45; cursor: default; }
+.btn.danger { color: var(--led-warn); }
+
+/* ---------------------------------------------------------------- link bar */
+.linkbar { padding: 0 18px 14px; }
+.linkrow {
+  display: flex; gap: 8px; align-items: center;
+  background: var(--groove); border: 1px solid var(--edge); border-radius: var(--r-md);
+  padding: 6px 6px 6px 14px;
+  box-shadow: inset 0 1px 3px rgba(0,0,0,.35);
+}
+.linkrow:focus-within { border-color: #6b5a35; }
+.linkrow input {
+  flex: 1; border: 0; background: transparent; outline: none; font-size: 14px;
+  user-select: text; -webkit-user-select: text; min-width: 0;
+}
+.linkrow input::placeholder { color: var(--ink-faint); }
+.linkrow .btn { padding: 6px 12px; font-size: 13px; }
+.linkrow .btn.primary { padding: 6px 18px; }
+.hint { margin-top: 8px; font-size: 12px; color: var(--ink-soft); display: flex; gap: 10px; align-items: center; min-height: 18px; }
+.hint .err { color: var(--led-warn); }
+.hint a { color: var(--lcd-glow); text-decoration: none; cursor: pointer; font-weight: 600; }
+
+/* ---------------------------------------------------------------- main */
+main { display: grid; grid-template-columns: minmax(260px, 34%) 1fr; min-height: 0; border-top: 1px solid #1a1c20; }
+
+.library { display: flex; flex-direction: column; min-height: 0; background: var(--groove); border-right: 1px solid #1a1c20; }
+.search { padding: 10px 12px 8px; }
+.search input {
+  width: 100%; background: var(--chassis); border: 1px solid var(--edge); border-radius: var(--r-sm);
+  padding: 6px 10px; outline: none; user-select: text; -webkit-user-select: text;
+}
+.search input::placeholder { color: var(--ink-faint); }
+.list { overflow-y: auto; flex: 1; padding: 0 6px 12px; }
+.list::-webkit-scrollbar { width: 8px; }
+.list::-webkit-scrollbar-thumb { background: #2f323a; border-radius: 4px; }
+.group { color: var(--ink-faint); font-size: 11.5px; padding: 10px 8px 4px; }
+
+.row {
+  display: grid; grid-template-columns: 56px 1fr auto; gap: 10px; align-items: center;
+  padding: 7px 8px; border-radius: var(--r-sm); cursor: pointer; position: relative;
+}
+.row:hover { background: #22252b; }
+.row.sel { background: #2a2d34; }
+.row.sel::before { content: ""; position: absolute; left: 0; top: 8px; bottom: 8px; width: 2px; border-radius: 2px; background: var(--lcd-glow); }
+.thumb { width: 56px; height: 32px; border-radius: 4px; object-fit: cover; background: #30333a; display: block; }
+.row .t { min-width: 0; }
+.row .name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 550; }
+.row .sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ink-faint); font-size: 11.5px; }
+.row .mini { text-align: right; line-height: 1.15; }
+.row .mini .b { font-family: "Seg7"; font-size: 13px; color: var(--lcd-glow); }
+.row .mini .k { font-size: 11.5px; color: var(--key); font-weight: 600; }
+.row.missing .name { color: var(--ink-faint); text-decoration: line-through; }
+
+.job { padding: 9px 8px; border-radius: var(--r-sm); background: #22252b; margin: 4px 0; display: grid; grid-template-columns: 56px 1fr auto; gap: 10px; align-items: center; }
+.job .bar { height: 3px; background: #33363e; border-radius: 2px; margin-top: 6px; overflow: hidden; }
+.job .bar i { display: block; height: 100%; background: var(--lcd-glow); width: 0; transition: width .25s linear; }
+.job .bar.indef i { width: 30%; animation: slide 1.1s ease-in-out infinite; }
+@keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
+.job.error { background: #2c2224; }
+.job.error .sub { color: var(--led-warn); white-space: normal; }
+.job .x { border: 0; background: none; color: var(--ink-faint); font-size: 16px; padding: 2px 6px; }
+.job .x:hover { color: var(--ink); }
+
+.empty-list { color: var(--ink-faint); padding: 28px 16px; font-size: 12.5px; line-height: 1.6; }
+
+/* ---------------------------------------------------------------- detail */
+.detail { overflow-y: auto; min-height: 0; padding: 18px 22px 22px; }
+.detail::-webkit-scrollbar { width: 8px; }
+.detail::-webkit-scrollbar-thumb { background: #33363e; border-radius: 4px; }
+
+.ident { display: grid; grid-template-columns: 128px 1fr; gap: 14px; align-items: center; }
+.ident img { width: 128px; height: 72px; object-fit: cover; border-radius: var(--r-sm); background: #30333a; }
+.ident h1 { margin: 0; font-size: 20px; line-height: 1.2; font-weight: 750; letter-spacing: -0.015em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; user-select: text; -webkit-user-select: text; }
+.ident .by { color: var(--ink-soft); margin-top: 2px; }
+.ident .yt { color: var(--ink-faint); font-size: 11.5px; margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.actions { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+.actions { gap: 4px; }
+
+/* The one loud thing: the backlit display */
+.lcd {
+  margin-top: 18px; position: relative;
+  background: radial-gradient(120% 140% at 30% 0%, #2a2112 0%, var(--lcd) 60%);
+  border-radius: 8px;
+  border: 1px solid #0f0c06;
+  box-shadow: inset 0 2px 10px rgba(0,0,0,.65), 0 1px 0 rgba(255,255,255,.05);
+  display: grid; grid-template-columns: 1fr 1px 1.15fr;
+  padding: 16px 22px 14px;
+  overflow: hidden;
+}
+.lcd::after { /* faint scanline texture */
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: repeating-linear-gradient(0deg, rgba(0,0,0,.12) 0 1px, transparent 1px 3px);
+}
+.lcd .div { background: rgba(255,181,71,.12); margin: 4px 0; }
+.zone { position: relative; padding-right: 18px; }
+.zone + .div + .zone { padding: 0 0 0 22px; }
+.zone .cap { font-family: "Seg14"; font-size: 10px; color: rgba(255,181,71,.55); letter-spacing: 1px; }
+.digits { position: relative; line-height: 1; margin-top: 8px; white-space: nowrap; }
+.digits .ghost, .digits .lit { font-size: 58px; }
+.digits .ghost { color: var(--lcd-ghost); position: absolute; left: 0; top: 0; }
+.digits .lit { color: var(--lcd-glow); text-shadow: 0 0 10px rgba(255,181,71,.45), 0 0 1px rgba(255,200,120,.9); position: relative; }
+.zone.bpm .digits { font-family: "Seg7"; }
+.zone.key .digits { font-family: "Seg14"; display: flex; align-items: flex-end; gap: 12px; }
+.zone.key .digits .mode .ghost, .zone.key .digits .mode .lit { font-size: 24px; }
+.zone.key .digits .mode { padding-bottom: 3px; }
+.zone.key .digits .acc { font-family: "Seg14"; font-size: 26px; color: var(--lcd-glow); text-shadow: 0 0 10px rgba(255,181,71,.45); align-self: flex-start; margin-left: -6px; }
+.zone.key .digits .acc.off { color: var(--lcd-ghost); text-shadow: none; }
+.zone.key .digits .wrap { position: relative; }
+.leds { display: flex; gap: 14px; margin-top: 12px; font-family: "Seg14"; font-size: 9px; letter-spacing: .5px; color: rgba(255,181,71,.38); }
+.leds span { display: inline-flex; align-items: center; gap: 6px; }
+.leds .dot { width: 6px; height: 6px; border-radius: 50%; background: rgba(255,181,71,.12); }
+.leds .lit { color: rgba(255,181,71,.9); }
+.leds .lit .dot { background: var(--lcd-glow); box-shadow: 0 0 6px var(--lcd-glow); }
+.leds .bad { color: var(--led-warn); }
+.leds .bad .dot { background: var(--led-warn); box-shadow: 0 0 6px var(--led-warn); }
+.lcd .copy {
+  position: absolute; top: 10px; right: 10px; z-index: 2;
+  border: 1px solid rgba(255,181,71,.2); background: rgba(0,0,0,.25); color: rgba(255,181,71,.75);
+  border-radius: 5px; font-size: 11px; padding: 2px 8px; opacity: 0; transition: opacity .15s;
+}
+.zone:hover .copy, .copy:focus-visible { opacity: 1; }
+.zone.key .copy { right: -10px; }
+.zone.bpm .copy { right: 8px; }
+
+.facts { margin-top: 12px; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.facts th, .facts td { text-align: left; padding: 5px 22px 5px 0; border-bottom: 1px solid #30333a; font-weight: 400; }
+.facts thead th { color: var(--ink-faint); font-size: 11.5px; padding-top: 0; }
+.facts tbody th { color: var(--ink-soft); }
+.facts td.none { color: var(--ink-faint); }
+.facts small { color: var(--ink-faint); font-size: 11px; }
+.facts .val { border: 0; background: none; padding: 0; color: var(--ink); font-weight: 600; }
+.facts .val:hover { color: var(--lcd-glow); }
+.facts td.bad .val { color: var(--led-warn); }
+.mismatch { margin: 8px 0 0; color: var(--led-warn); font-size: 12px; }
+
+/* player */
+.player { display: grid; grid-template-columns: 40px 1fr auto; gap: 12px; align-items: center; margin-top: 18px; }
+.play {
+  width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--edge); background: var(--rail);
+  display: grid; place-items: center;
+}
+.play:hover { border-color: #6b5a35; }
+.play svg { width: 14px; height: 14px; fill: var(--ink); }
+canvas.wave { width: 100%; height: 46px; display: block; cursor: pointer; }
+.time { font-variant-numeric: tabular-nums; color: var(--ink-faint); font-size: 12px; min-width: 76px; text-align: right; }
+
+/* description */
+.notes { margin-top: 22px; border-top: 1px solid #30333a; padding-top: 14px; }
+.notes dl { display: grid; grid-template-columns: 120px 1fr; gap: 8px 14px; margin: 0; font-size: 12.5px; }
+.notes dt { color: var(--ink-faint); }
+.notes dd { margin: 0; color: var(--ink); overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; max-width: 72ch; }
+.desc-full { white-space: pre-wrap; color: var(--ink-soft); font-size: 12.5px; line-height: 1.6; max-height: 260px; overflow-y: auto; background: var(--groove); border-radius: var(--r-sm); padding: 10px 12px; margin-top: 8px; user-select: text; -webkit-user-select: text; overflow-wrap: anywhere; }
+.desc-full a, .notes dd a { color: var(--lcd-glow); cursor: pointer; text-decoration: none; }
+.linkish { background: none; border: 0; padding: 0; color: var(--lcd-glow); font-size: 12.5px; margin-top: 8px; }
+
+/* empty + setup */
+.welcome { max-width: 480px; margin: 40px auto 0; }
+.welcome h1 { font-size: 22px; letter-spacing: -0.02em; margin: 0 0 6px; }
+.welcome p { color: var(--ink-soft); margin: 0 0 18px; line-height: 1.6; }
+.welcome ol { padding-left: 20px; color: var(--ink-soft); line-height: 1.9; margin: 0; }
+.welcome ol b { color: var(--ink); font-weight: 600; }
+.welcome code { background: var(--groove); padding: 2px 6px; border-radius: 4px; font-size: 12px; user-select: text; -webkit-user-select: text; }
+.welcome .lcd { margin: 0 0 14px; }
+.welcome { max-width: 620px; margin-top: 18px; }
+
+/* settings sheet */
+.scrim { position: fixed; inset: 0; background: rgba(10,10,12,.55); z-index: 20; }
+.sheet {
+  position: fixed; top: 0; right: 0; bottom: 0; width: min(400px, 92vw); z-index: 21;
+  background: var(--chassis); border-left: 1px solid var(--edge); padding: 18px 20px;
+  overflow-y: auto; transform: translateX(0); transition: transform .2s ease;
+}
+.sheet.closed { transform: translateX(105%); }
+.sheet h2 { font-size: 15px; margin: 0 0 18px; }
+.field { margin-bottom: 22px; }
+.field > label { display: block; font-weight: 600; margin-bottom: 6px; }
+.field p { color: var(--ink-faint); font-size: 12px; margin: 6px 0 0; }
+.path { background: var(--groove); border: 1px solid var(--edge); border-radius: var(--r-sm); padding: 7px 10px; font-size: 12px; color: var(--ink-soft); overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+.seg { display: inline-flex; background: var(--groove); border: 1px solid var(--edge); border-radius: var(--r-sm); padding: 2px; }
+.seg button { border: 0; background: none; padding: 5px 16px; border-radius: 4px; color: var(--ink-soft); }
+.seg button.on { background: var(--rail); color: var(--ink); box-shadow: 0 1px 0 rgba(255,255,255,.05); }
+.kv { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: 12px; color: var(--ink-soft); margin-bottom: 10px; }
+.kv span:nth-child(odd) { color: var(--ink-faint); }
+
+/* modal + toast */
+.modal { position: fixed; z-index: 31; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(380px, 90vw); background: var(--rail); border: 1px solid var(--edge); border-radius: var(--r-md); padding: 18px; box-shadow: 0 20px 50px rgba(0,0,0,.5); }
+.modal h3 { margin: 0 0 6px; font-size: 14px; }
+.modal p { margin: 0 0 16px; color: var(--ink-soft); }
+.modal .row-btns { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+.toasts { position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 40; display: flex; flex-direction: column; gap: 6px; align-items: center; }
+.toast { background: #33363e; border: 1px solid var(--edge); border-radius: 8px; padding: 8px 14px; box-shadow: 0 8px 24px rgba(0,0,0,.4); display: flex; gap: 8px; align-items: center; max-width: 80vw; }
+.toast.error { border-color: #6b3a35; }
+
+.dropzone { position: fixed; inset: 10px; border: 2px dashed var(--lcd-glow); border-radius: 14px; background: rgba(28,22,12,.85); z-index: 50; display: grid; place-items: center; font-size: 16px; color: var(--lcd-glow); pointer-events: none; }
+
+@media (max-width: 820px) {
+  main { grid-template-columns: 240px 1fr; }
+  .digits .ghost, .digits .lit { font-size: 44px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none !important; transition: none !important; }
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="brand">BeatGrab</div>
+    <div class="engine" id="engine"><span class="led"></span><span>Controllo del motore…</span></div>
+    <div class="spacer"></div>
+    <button class="btn ghost" id="openFolder">Cartella beat</button>
+    <button class="btn ghost" id="openSettings">Impostazioni</button>
+  </header>
+
+  <section class="linkbar">
+    <form class="linkrow" id="linkForm" autocomplete="off">
+      <input id="url" type="text" spellcheck="false" placeholder="Incolla il link del beat su YouTube">
+      <button type="button" class="btn" id="paste">Incolla</button>
+      <button type="submit" class="btn primary" id="go">Scarica</button>
+    </form>
+    <div class="hint" id="hint"></div>
+  </section>
+
+  <main>
+    <aside class="library">
+      <div class="search"><input id="search" type="search" placeholder="Cerca per titolo, BPM o tonalità"></div>
+      <div class="list" id="list"></div>
+    </aside>
+    <section class="detail" id="detail"></section>
+  </main>
+</div>
+
+<div class="scrim hidden" id="scrim"></div>
+<aside class="sheet closed" id="sheet" aria-label="Impostazioni"></aside>
+<div class="modal hidden" id="modal" role="dialog" aria-modal="true"></div>
+<div class="toasts" id="toasts"></div>
+<div class="dropzone hidden" id="dropzone">Rilascia il link per scaricare il beat</div>
+
+<script>
+"use strict";
+/* ============================================================ bridge === */
+const hasJuce = typeof window.__JUCE__ !== "undefined";
+const listeners = {};
+let nextPromise = 0;
+const pending = new Map();
+
+function on(name, fn) {
+  if (hasJuce) window.__JUCE__.backend.addEventListener(name, fn);
+  else (listeners[name] = listeners[name] || []).push(fn);
+}
+function call(name, ...params) {
+  if (!hasJuce) return Mock.call(name, params);
+  return new Promise((resolve) => {
+    const id = nextPromise++;
+    pending.set(id, resolve);
+    window.__JUCE__.backend.emitEvent("__juce__invoke", { name, params, resultId: id });
+  });
+}
+if (hasJuce) {
+  window.__JUCE__.backend.addEventListener("__juce__complete", ({ promiseId, result }) => {
+    const r = pending.get(promiseId);
+    if (r) { pending.delete(promiseId); r(result); }
+  });
+}
+
+/* ============================================================ helpers === */
+const $ = (s, el = document) => el.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const num = (v) => (v === null || v === undefined || v === "" ? null : Number(v));
+const fmtBpm = (v) => { const n = num(v); return n === null || isNaN(n) ? "" : (Number.isInteger(n) ? String(n) : n.toFixed(1)); };
+const fmtTime = (s) => { s = Math.max(0, Math.floor(s || 0)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
+const isYouTube = (s) => /^(https?:\/\/)?((www|m|music)\.)?(youtube\.com\/(watch|shorts|live)|youtu\.be\/)/i.test((s || "").trim());
+const SOURCE_IT = { title: "titolo", description: "descrizione" };
+const FROM = (src) => (src === "description" ? "dalla descrizione" : src === "title" ? "dal titolo" : "dal testo");
+const isWin = () => S.platform === "windows";
+function linkify(text) {
+  return esc(text).replace(/(https?:\/\/[^\s<]+)/g, (u) => `<a data-url="${u}">${u}</a>`);
+}
+function keyParts(k) {
+  if (!k || !k.key) return null;
+  const minor = !!k.minor;
+  const note = k.key.replace(/m$/, "");
+  return { note, mode: minor ? "MIN" : "MAJ", camelot: k.camelot || "", long: k.key_long || k.key, label: k.key };
+}
+
+/* ============================================================ state ===== */
+let S = { jobs: [], history: [], settings: {}, setup: { ok: true }, preview: {} };
+let searchTerm = "";
+let showFullDesc = false;
+let lastClipboard = "";
+let dismissedClip = "";
+
+on("state", (st) => { S = st; render(); });
+on("job", (job) => updateJobRow(job));
+on("preview", (p) => { S.preview = p; drawWave(); updatePlayer(); });
+on("toast", (t) => toast(t.text, t.kind));
+
+/* ============================================================ render ==== */
+function render() {
+  renderEngine();
+  renderList();
+  renderDetail();
+  if (!$("#sheet").classList.contains("closed")) renderSettings();
+}
+
+function renderEngine() {
+  const el = $("#engine");
+  let led = "", text = "";
+  if (!S.setup || !S.setup.ok) { led = "warn"; text = "Motore non installato"; }
+  else if (S.engineBusy) { led = "busy"; text = S.engineMessage || "Controllo del motore…"; }
+  else if (S.engine && S.engine.ok) { led = "on"; text = "Pronto"; }
+  else if (S.engine) { led = "warn"; text = "ffmpeg mancante"; }
+  else { led = "warn"; text = S.engineMessage || "Motore non raggiungibile"; }
+  el.innerHTML = `<span class="led ${led}"></span><span>${esc(text)}</span>`;
+}
+
+function matches(e) {
+  if (!searchTerm) return true;
+  const hay = [e.title, e.uploader, fmtBpm(e.bpm), e.key && e.key.key, e.key && e.key.key_long, e.key && e.key.camelot].join(" ").toLowerCase();
+  return searchTerm.toLowerCase().split(/\s+/).every((w) => hay.includes(w));
+}
+
+function renderList() {
+  const list = $("#list");
+  const jobs = S.jobs || [];
+  const hist = (S.history || []).filter(matches);
+  let html = "";
+
+  if (jobs.length) {
+    html += `<div class="group">In corso</div>`;
+    html += jobs.map(jobHtml).join("");
+  }
+  if (hist.length) {
+    html += `<div class="group">${searchTerm ? "Risultati" : "Libreria"}</div>`;
+    html += hist.map((e) => `
+      <div class="row ${e.id === S.selectedId ? "sel" : ""}" data-id="${esc(e.id)}" tabindex="0" role="button">
+        ${e.thumbnail ? `<img class="thumb" src="${esc(e.thumbnail)}" alt="" loading="lazy">` : `<div class="thumb"></div>`}
+        <div class="t" title="${esc(e.title)}"><div class="name">${esc(beatName(e.title))}</div><div class="sub">${esc(e.uploader || "")}</div></div>
+        <div class="mini"><div class="b">${esc(fmtBpm(e.bpm))}</div><div class="k">${esc(e.key ? e.key.key : "")}</div></div>
+      </div>`).join("");
+  } else if (!jobs.length) {
+    html += searchTerm
+      ? `<div class="empty-list">Nessun beat corrisponde a “${esc(searchTerm)}”.</div>`
+      : `<div class="empty-list">Qui compariranno i beat che scarichi, con BPM e tonalità.</div>`;
+  }
+  list.innerHTML = html;
+}
+
+function jobHtml(j) {
+  const err = j.status === "error";
+  const title = j.title ? beatName(j.title) : (j.status === "queued" ? "In coda" : "Leggo il video…");
+  const early = j.text && (j.text.bpm || j.text.key)
+    ? ` · ${[j.text.bpm ? fmtBpm(j.text.bpm) + " BPM" : "", j.text.key ? j.text.key.key : ""].filter(Boolean).join(" ")} ${FROM(j.text.bpm_source || j.text.key_source)}`
+    : "";
+  const indef = !err && (j.stage !== "downloading");
+  return `
+    <div class="job ${err ? "error" : ""}" data-job="${esc(j.id)}">
+      ${j.thumbnail ? `<img class="thumb" src="${esc(j.thumbnail)}" alt="">` : `<div class="thumb"></div>`}
+      <div class="t" style="min-width:0">
+        <div class="name" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:550">${esc(title)}</div>
+        <div class="sub" style="color:var(--ink-faint);font-size:11.5px">${err ? esc(j.error || "Errore") : esc((j.label || "") + early)}</div>
+        ${err ? "" : `<div class="bar ${indef ? "indef" : ""}"><i style="width:${num(j.pct) || 0}%"></i></div>`}
+      </div>
+      <div>
+        ${err ? `<button class="x" data-retry="${esc(j.id)}" title="Riprova">↻</button>` : ""}
+        <button class="x" data-dismiss="${esc(j.id)}" title="${err ? "Chiudi" : "Annulla download"}">×</button>
+      </div>
+    </div>`;
+}
+
+function updateJobRow(job) {
+  const i = (S.jobs || []).findIndex((j) => j.id === job.id);
+  if (i >= 0) S.jobs[i] = Object.assign(S.jobs[i], job);
+  const el = document.querySelector(`[data-job="${CSS.escape(job.id)}"]`);
+  if (!el) return renderList();
+  el.outerHTML = jobHtml(S.jobs[i] || job);
+}
+
+function beatName(title) {
+  title = title || "";
+  const q = title.match(/["“”‘’«]([^"“”‘’«»]{2,40})["“”‘’»]/);
+  if (q) return q[1].trim();
+  const t = title.replace(/[\[(【][^\])】]*(free|bpm)[^\])】]*[\])】]/gi, "").replace(/\d{2,3}\s*bpm/gi, "").replace(/\s*[|•·].*$/, "").trim();
+  return t || title;
+}
+
+function selected() { return (S.history || []).find((e) => e.id === S.selectedId); }
+
+/* ------------------------------------------------------------- detail -- */
+function renderDetail() {
+  const d = $("#detail");
+  if (!S.setup || !S.setup.ok) return (d.innerHTML = setupHtml());
+  const e = selected();
+  if (!e) return (d.innerHTML = welcomeHtml());
+
+  const kp = keyParts(e.key);
+  const text = e.text || {};
+  const an = e.analysis || {};
+  const v = verdict(e);
+  const bpmStr = fmtBpm(e.bpm);
+  const lit7 = bpmStr.padStart(3, "!");
+  const ghost7 = lit7.replace(/[0-9!]/g, "8");
+
+  d.innerHTML = `
+    <div class="ident">
+      ${e.thumbnail ? `<img src="${esc(e.thumbnail)}" alt="">` : `<img alt="">`}
+      <div style="min-width:0">
+        <h1 title="${esc(e.title)}">${esc(beatName(e.title))}</h1>
+        <div class="by">${esc(e.uploader || "Autore sconosciuto")}${an.duration ? `, ${fmtTime(an.duration)}` : ""}</div>
+        <div class="yt">${esc(e.title)}</div>
+        <div class="actions">
+          ${e.url ? `<button class="btn" data-act="youtube">Apri su YouTube</button>` : ""}
+          <button class="btn" data-act="reveal">${isWin() ? "Mostra nella cartella" : "Mostra nel Finder"}</button>
+          <button class="btn ghost danger" data-act="remove">Rimuovi</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="lcd" role="group" aria-label="BPM ${esc(bpmStr)}, tonalità ${esc(kp ? kp.long : "sconosciuta")}">
+      <div class="zone bpm">
+        <div class="cap">TEMPO BPM</div>
+        <div class="digits"><span class="ghost">${ghost7}</span><span class="lit">${esc(lit7)}</span></div>
+        <div class="leds">
+          <span class="${text.bpm ? "lit" : ""}"><i class="dot"></i>TESTO</span>
+          <span class="${v.bpmBad ? "bad" : (an.bpm ? "lit" : "")}"><i class="dot"></i>AUDIO</span>
+        </div>
+        <button class="copy" data-copy="${esc(bpmStr)}">Copia</button>
+      </div>
+      <div class="div"></div>
+      <div class="zone key">
+        <div class="cap">KEY${kp && kp.camelot ? " " + esc(kp.camelot) : ""}</div>
+        <div class="digits">
+          <span class="wrap"><span class="ghost">~</span><span class="lit">${esc(kp ? kp.note[0] : "-")}</span></span>
+          <span class="acc ${kp && kp.note.length > 1 ? "" : "off"}">${kp && kp.note.length > 1 ? esc(kp.note.slice(1)) : "#"}</span>
+          <span class="wrap mode"><span class="ghost">~~~</span><span class="lit">${kp ? kp.mode : ""}</span></span>
+        </div>
+        <div class="leds">
+          <span class="${text.key ? "lit" : ""}"><i class="dot"></i>TESTO</span>
+          <span class="${v.keyBad ? "bad" : (an.key ? "lit" : "")}"><i class="dot"></i>AUDIO</span>
+        </div>
+        <button class="copy" data-copy="${esc(kp ? kp.label : "")}">Copia</button>
+      </div>
+    </div>
+    ${v.html}
+
+    <div class="player">
+      <button class="play" id="play" aria-label="Ascolta"></button>
+      <canvas class="wave" id="wave"></canvas>
+      <div class="time" id="time"></div>
+    </div>
+
+    ${notesHtml(e)}
+  `;
+  updatePlayer();
+  requestAnimationFrame(drawWave);
+}
+
+function closeBpm(a, b) { return Math.abs(a - b) <= 1.5; }
+
+const SRC_WORD = { title: "titolo", description: "descrizione" };
+function cell(value, copy, note, bad) {
+  if (!value) return `<td class="none">non indicato</td>`;
+  return `<td class="${bad ? "bad" : ""}"><button class="val" data-copy="${esc(copy)}" title="Copia">${esc(value)}</button>${note ? ` <small>${esc(note)}</small>` : ""}</td>`;
+}
+function verdict(e) {
+  const t = e.text || {}, an = e.analysis || {};
+  const tb = num(t.bpm), ab = num(an.bpm);
+  const tk = t.key, ak = an.key;
+  let bpmBad = false, keyBad = false, bpmNote = "", keyNote = "";
+
+  if (tb !== null && ab !== null && !closeBpm(tb, ab)) {
+    if (closeBpm(tb, ab * 2) || closeBpm(tb, ab / 2)) bpmNote = "metà/doppio";
+    else bpmBad = true;
+  } else if (tb === null && an.bpm_alt) bpmNote = "o " + fmtBpm(an.bpm_alt);
+
+  if (ak) {
+    const sameKey = tk && tk.pc === ak.pc && !!tk.minor === !!ak.minor;
+    const relative = tk && !sameKey && ak.relative && ak.relative.replace(/m$/, "") === tk.key.replace(/m$/, "");
+    if (tk && !sameKey && !relative) keyBad = true;
+    keyNote = relative ? "relativa" : (!tk ? Math.round((num(ak.confidence) || 0) * 100) + "% sicura" : "");
+  }
+
+  const html = `
+    <table class="facts">
+      <thead><tr><th></th><th>BPM</th><th>Tonalità</th></tr></thead>
+      <tbody>
+        <tr><th>Video</th>${cell(tb !== null ? fmtBpm(tb) : "", fmtBpm(tb), SRC_WORD[t.bpm_source], false)}${cell(tk ? tk.key_long : "", tk ? tk.key : "", SRC_WORD[t.key_source], false)}</tr>
+        <tr><th>Analisi audio</th>${cell(ab !== null ? fmtBpm(ab) : "", fmtBpm(ab), bpmNote, bpmBad)}${cell(ak ? ak.key_long : "", ak ? ak.key : "", keyNote, keyBad)}</tr>
+      </tbody>
+    </table>
+    ${bpmBad || keyBad ? `<p class="mismatch">Video e analisi non coincidono: ascolta prima di scegliere.</p>` : ""}`;
+  return { html, bpmBad, keyBad };
+}
+
+const LICENSE_RE = /(non[\s-]?profit|non[\s-]?commercial|for profit|free for|purchase|lease|licen[sc]e|licenza|buy|acquist|credit|prod\.?\s*by|uso commerciale)/i;
+function notesHtml(e) {
+  const t = e.text || {};
+  const desc = e.description || "";
+  const fromDesc = [...new Set([t.bpm_source === "description" && t.bpm_snippet, t.key_source === "description" && t.key_snippet].filter(Boolean))];
+  const lic = desc.split("\n").map((l) => l.trim()).filter((l) => l && LICENSE_RE.test(l)).slice(0, 3);
+  if (!fromDesc.length && !lic.length && !desc) return "";
+  return `
+    <div class="notes">
+      <dl>
+        ${fromDesc.length ? `<dt>Nella descrizione</dt><dd>${fromDesc.map(esc).join("<br>")}</dd>` : ""}
+        ${lic.length ? `<dt>Licenza</dt><dd>${lic.map(linkify).join("<br>")}</dd>` : ""}
+      </dl>
+      ${desc ? `<button class="linkish" id="toggleDesc">${showFullDesc ? "Nascondi descrizione" : "Descrizione completa"}</button>
+      ${showFullDesc ? `<div class="desc-full">${linkify(desc)}</div>` : ""}` : ""}
+    </div>`;
+}
+
+function welcomeHtml() {
+  return `
+    <div class="welcome">
+      <div class="lcd idle">
+        <div class="zone bpm"><div class="cap">TEMPO BPM</div><div class="digits"><span class="ghost">888</span><span class="lit">---</span></div></div>
+        <div class="div"></div>
+        <div class="zone key"><div class="cap">KEY</div><div class="digits"><span class="wrap"><span class="ghost">~</span><span class="lit">-</span></span><span class="wrap mode"><span class="ghost">~~~</span><span class="lit"></span></span></div></div>
+      </div>
+      <p>Nessun beat caricato. Incolla un link YouTube qui sopra, o trascinalo nella finestra.</p>
+    </div>`;
+}
+
+function setupHtml() {
+  return `
+    <div class="welcome">
+      <h1>Manca il motore di download</h1>
+      <p>BeatGrab usa un piccolo motore (Python, yt-dlp e ffmpeg) che va installato una volta sola.</p>
+      <ol>
+        ${isWin()
+          ? `<li>Apri PowerShell nella cartella del progetto BeatGrab.</li><li>Esegui <code>powershell -ExecutionPolicy Bypass -File install.ps1</code></li>`
+          : `<li>Apri il Terminale nella cartella del progetto BeatGrab.</li><li>Esegui <code>./install.sh</code></li>`}
+        <li>Torna qui e premi <b>Controlla di nuovo</b>.</li>
+      </ol>
+      <p style="margin-top:18px"><button class="btn primary" id="recheck">Controlla di nuovo</button></p>
+      <p style="font-size:12px;color:var(--ink-faint)">Cartella del motore: <code>${esc(S.setup ? S.setup.appDir : "")}</code></p>
+    </div>`;
+}
+
+/* ------------------------------------------------------------- player -- */
+function updatePlayer() {
+  const e = selected();
+  const btn = $("#play");
+  if (!e || !btn) return;
+  const p = S.preview || {};
+  const mine = p.id === e.id;
+  const playing = mine && p.playing;
+  btn.innerHTML = playing
+    ? `<svg viewBox="0 0 14 14"><rect x="2" y="1" width="3.5" height="12" rx="1"/><rect x="8.5" y="1" width="3.5" height="12" rx="1"/></svg>`
+    : `<svg viewBox="0 0 14 14"><path d="M3 1.5v11a.5.5 0 0 0 .76.43l9-5.5a.5.5 0 0 0 0-.86l-9-5.5A.5.5 0 0 0 3 1.5z"/></svg>`;
+  btn.setAttribute("aria-label", playing ? "Pausa" : "Ascolta");
+  const len = mine ? p.length : ((e.analysis || {}).duration || 0);
+  $("#time").textContent = `${fmtTime(mine ? p.position : 0)} / ${fmtTime(len)}`;
+}
+
+function drawWave() {
+  const e = selected();
+  const c = $("#wave");
+  if (!e || !c) return;
+  const peaks = (e.analysis || {}).peaks || [];
+  const dpr = window.devicePixelRatio || 1;
+  const w = c.clientWidth, h = c.clientHeight;
+  if (!w) return;
+  c.width = w * dpr; c.height = h * dpr;
+  const g = c.getContext("2d");
+  g.scale(dpr, dpr);
+  const p = S.preview || {};
+  const frac = p.id === e.id && p.length ? p.position / p.length : 0;
+  const bars = Math.max(1, Math.floor(w / 3));
+  for (let i = 0; i < bars; i++) {
+    const v = peaks.length ? peaks[Math.floor((i / bars) * peaks.length)] : 0.15;
+    const bh = Math.max(2, Math.pow(v, 0.8) * (h - 4));
+    g.fillStyle = i / bars < frac ? "#ffb547" : "#4a4538";
+    g.fillRect(i * 3, (h - bh) / 2, 2, bh);
+  }
+}
+
+/* ------------------------------------------------------------- settings - */
+function renderSettings() {
+  const s = S.settings || {};
+  const eng = S.engine || {};
+  $("#sheet").innerHTML = `
+    <div style="display:flex;align-items:center;margin-bottom:18px"><h2 style="margin:0">Impostazioni</h2><div class="spacer"></div><button class="btn ghost" id="closeSettings">Chiudi</button></div>
+    <div class="field">
+      <label>Cartella dei beat</label>
+      <div class="path">${esc(s.outputDir || "")}</div>
+      <div style="display:flex;gap:6px;margin-top:8px">
+        <button class="btn" id="chooseFolder">Cambia cartella</button>
+        <button class="btn ghost" id="openFolder2">${isWin() ? "Apri in Esplora file" : "Apri nel Finder"}</button>
+      </div>
+      <p>Suggerimento: aggiungi questa cartella al Browser di FL Studio per ritrovare i beat al volo.</p>
+    </div>
+    <div class="field">
+      <label>Formato</label>
+      <div class="seg" role="radiogroup">
+        <button class="${s.format === "wav" ? "on" : ""}" data-format="wav" role="radio" aria-checked="${s.format === "wav"}">WAV</button>
+        <button class="${s.format === "mp3" ? "on" : ""}" data-format="mp3" role="radio" aria-checked="${s.format === "mp3"}">MP3 320</button>
+      </div>
+      <p>WAV è più comodo in FL Studio; la qualità resta quella di YouTube in entrambi i casi.</p>
+    </div>
+    <div class="field">
+      <label>Motore di download</label>
+      <div class="kv">
+        <span>yt-dlp</span><span>${esc(eng.ytdlp || "—")}</span>
+        <span>ffmpeg</span><span>${eng.ffmpeg ? "trovato" : "non trovato"}</span>
+        <span>deno</span><span>${eng.deno ? "trovato" : "non trovato"}</span>
+        <span>Python</span><span>${esc(eng.python || "—")}</span>
+      </div>
+      <div style="display:flex;gap:6px">
+        <button class="btn" id="update" ${S.engineBusy ? "disabled" : ""}>${S.engineBusy ? "Aggiornamento…" : "Aggiorna motore"}</button>
+        <button class="btn ghost" id="openLog">Apri log</button>
+      </div>
+      <p>Se YouTube smette di scaricare, di solito basta aggiornare il motore.</p>
+    </div>`;
+}
+function openSettings() { renderSettings(); $("#sheet").classList.remove("closed"); $("#scrim").classList.remove("hidden"); }
+function closeSettings() { $("#sheet").classList.add("closed"); $("#scrim").classList.add("hidden"); }
+
+/* ------------------------------------------------------------- modal/toast */
+function confirmRemove(e) {
+  const m = $("#modal");
+  m.innerHTML = `
+    <h3>Rimuovere “${esc(e.title)}”?</h3>
+    <p>Puoi toglierlo solo dalla libreria o spostare anche il file nel Cestino.</p>
+    <div class="row-btns">
+      <button class="btn ghost" data-m="cancel">Annulla</button>
+      <button class="btn" data-m="lib">Solo dalla libreria</button>
+      <button class="btn danger" data-m="trash">Sposta nel Cestino</button>
+    </div>`;
+  m.classList.remove("hidden"); $("#scrim").classList.remove("hidden");
+  m.onclick = async (ev) => {
+    const a = ev.target.dataset.m; if (!a) return;
+    m.classList.add("hidden"); $("#scrim").classList.add("hidden");
+    if (a === "lib") await call("remove", e.id, false);
+    if (a === "trash") { await call("remove", e.id, true); toast("File spostato nel Cestino"); }
+  };
+  $("[data-m=cancel]", m).focus();
+}
+function toast(text, kind = "ok") {
+  const el = document.createElement("div");
+  el.className = "toast " + (kind === "error" ? "error" : "");
+  el.innerHTML = `<span class="led ${kind === "error" ? "warn" : "on"}"></span><span>${esc(text)}</span>`;
+  $("#toasts").appendChild(el);
+  setTimeout(() => el.remove(), kind === "error" ? 6000 : 2800);
+}
+
+/* ------------------------------------------------------------- hint ---- */
+function setHint(html) { $("#hint").innerHTML = html; }
+function knownUrl(u) {
+  const id = (u.match(/(?:v=|youtu\.be\/|shorts\/)([\w-]{11})/) || [])[1];
+  if (!id) return false;
+  return (S.history || []).some((e) => (e.url || "").includes(id)) || (S.jobs || []).some((j) => (j.url || "").includes(id));
+}
+async function checkClipboard() {
+  const t = await call("readClipboard");
+  if (!t || t === lastClipboard) return;
+  lastClipboard = t;
+  if (isYouTube(t) && t !== dismissedClip && !knownUrl(t) && !$("#url").value) {
+    setHint(`<span>Negli appunti c'è un link di YouTube.</span><a id="clipGo">Scaricalo</a><a id="clipNo" style="color:var(--ink-faint);font-weight:400">Ignora</a>`);
+  }
+}
+
+/* ============================================================ actions === */
+async function submit(url) {
+  url = (url || $("#url").value).trim();
+  if (!url) { setHint(`<span class="err">Incolla prima un link.</span>`); $("#url").focus(); return; }
+  if (knownUrl(url)) setHint(`<span>Questo beat è già nella libreria: lo scarico di nuovo.</span>`);
+  const err = await call("addUrl", url);
+  if (err) { setHint(`<span class="err">${esc(err)}</span>`); return; }
+  $("#url").value = "";
+  if (!knownUrl(url)) setHint("");
+}
+
+$("#linkForm").addEventListener("submit", (ev) => { ev.preventDefault(); submit(); });
+$("#paste").addEventListener("click", async () => {
+  const t = await call("readClipboard");
+  if (!t) { setHint(`<span class="err">Gli appunti sono vuoti.</span>`); return; }
+  $("#url").value = t;
+  if (isYouTube(t)) submit(t); else setHint(`<span class="err">Negli appunti non c'è un link di YouTube.</span>`);
+});
+$("#search").addEventListener("input", (ev) => { searchTerm = ev.target.value.trim(); renderList(); });
+$("#openSettings").addEventListener("click", openSettings);
+$("#openFolder").addEventListener("click", () => call("revealFolder"));
+$("#scrim").addEventListener("click", () => { closeSettings(); $("#modal").classList.add("hidden"); });
+document.addEventListener("keydown", (ev) => { if (ev.key === "Escape") { closeSettings(); $("#modal").classList.add("hidden"); $("#scrim").classList.add("hidden"); } });
+
+document.addEventListener("click", async (ev) => {
+  const t = ev.target.closest("[data-id],[data-dismiss],[data-retry],[data-act],[data-copy],[data-url],[data-format],#clipGo,#clipNo,#toggleDesc,#play,#recheck,#chooseFolder,#openFolder2,#update,#openLog,#closeSettings");
+  if (!t) return;
+  const e = selected();
+  if (t.dataset.dismiss) return call("dismissJob", t.dataset.dismiss);
+  if (t.dataset.retry) { const j = S.jobs.find((x) => x.id === t.dataset.retry); await call("dismissJob", t.dataset.retry); if (j) submit(j.url); return; }
+  if (t.dataset.copy !== undefined) { if (!t.dataset.copy) return; await call("copyText", t.dataset.copy); return toast(`Copiato: ${t.dataset.copy}`); }
+  if (t.dataset.url) return call("openUrl", t.dataset.url);
+  if (t.dataset.format) return call("setSettings", { format: t.dataset.format });
+  if (t.dataset.act === "youtube" && e) return call("openUrl", e.url);
+  if (t.dataset.act === "reveal" && e) { const ok = await call("reveal", e.id); if (!ok) toast("Il file non c'è più: è stato spostato o eliminato.", "error"); return; }
+  if (t.dataset.act === "remove" && e) return confirmRemove(e);
+  if (t.id === "clipGo") { setHint(""); return submit(lastClipboard); }
+  if (t.id === "clipNo") { dismissedClip = lastClipboard; return setHint(""); }
+  if (t.id === "toggleDesc") { showFullDesc = !showFullDesc; return renderDetail(); }
+  if (t.id === "play" && e) { S.preview = await call("previewToggle", e.id); drawWave(); return updatePlayer(); }
+  if (t.id === "recheck") { S = await call("recheck"); return render(); }
+  if (t.id === "chooseFolder") return call("chooseFolder");
+  if (t.id === "openFolder2") return call("revealFolder");
+  if (t.id === "update") return call("updateEngine");
+  if (t.id === "openLog") return call("openLog");
+  if (t.id === "closeSettings") return closeSettings();
+  if (t.dataset.id && t.dataset.id !== S.selectedId) { showFullDesc = false; return call("select", t.dataset.id); }
+});
+document.addEventListener("keydown", (ev) => {
+  const row = ev.target.closest && ev.target.closest(".row");
+  if (row && (ev.key === "Enter" || ev.key === " ")) { ev.preventDefault(); row.click(); }
+  if (ev.target === document.body && ev.key === " " && selected()) { ev.preventDefault(); $("#play") && $("#play").click(); }
+});
+document.addEventListener("pointerdown", async (ev) => {
+  if (ev.target.id !== "wave") return;
+  const e = selected(); if (!e) return;
+  const r = ev.target.getBoundingClientRect();
+  S.preview = await call("previewSeek", e.id, (ev.clientX - r.left) / r.width);
+  drawWave(); updatePlayer();
+});
+
+// drag a link from the browser onto the window
+let dragDepth = 0;
+window.addEventListener("dragenter", (ev) => { ev.preventDefault(); dragDepth++; $("#dropzone").classList.remove("hidden"); });
+window.addEventListener("dragleave", () => { if (--dragDepth <= 0) { dragDepth = 0; $("#dropzone").classList.add("hidden"); } });
+window.addEventListener("dragover", (ev) => ev.preventDefault());
+window.addEventListener("drop", (ev) => {
+  ev.preventDefault(); dragDepth = 0; $("#dropzone").classList.add("hidden");
+  const u = (ev.dataTransfer.getData("text/uri-list") || ev.dataTransfer.getData("text/plain") || "").split("\n")[0].trim();
+  if (u) { $("#url").value = u; submit(u); }
+});
+window.addEventListener("resize", () => requestAnimationFrame(drawWave));
+window.addEventListener("focus", checkClipboard);
+setInterval(() => { if (document.visibilityState === "visible") checkClipboard(); }, 2500);
+
+/* ============================================================ mock ====== */
+// Used only when the page is opened outside the plugin (design work).
+const Mock = {
+  state: null,
+  call(name, params) {
+    const st = this.state;
+    if (name === "getState") return Promise.resolve(st);
+    if (name === "select") { st.selectedId = params[0]; setTimeout(() => (S = st, render())); }
+    if (name === "readClipboard") return Promise.resolve("https://www.youtube.com/watch?v=abcdefghijk");
+    if (name === "previewToggle") { st.preview = { id: params[0], playing: !st.preview.playing, position: 41, length: 114 }; return Promise.resolve(st.preview); }
+    return Promise.resolve(null);
+  },
+};
+if (!hasJuce) {
+  const peaks = Array.from({ length: 360 }, (_, i) => Math.min(1, 0.25 + 0.55 * Math.abs(Math.sin(i / 7)) * (i > 40 ? 1 : 0.4) + Math.random() * 0.2));
+  Mock.state = {
+    setup: { ok: true }, engine: { ok: true, ytdlp: "2026.12.12", ffmpeg: "/opt/homebrew/bin/ffmpeg", deno: "/opt/homebrew/bin/deno", python: "3.12.12" },
+    settings: { outputDir: "/Users/demo/Music/BeatGrab", format: "wav" }, engineBusy: false,
+    preview: { id: "a", playing: true, position: 41, length: 114 },
+    selectedId: location.hash === "#detect" ? "b" : location.hash === "#empty" ? "" : location.hash === "#bad" ? "c" : "a",
+    jobs: [{ id: "j1", url: "https://youtu.be/x", status: "running", stage: "downloading", label: "Download audio…", pct: 62, title: "[FREE] Travis Scott Type Beat \"NEON\"", thumbnail: "https://i.ytimg.com/vi/r0x8ZKVkOMg/mqdefault.jpg", text: { bpm: 142, bpm_source: "title" } }],
+    history: [
+      { id: "a", title: "[FREE] GUNNA X FUTURE TYPE BEAT \"HARDER” |  150 BPM • F# Minor", uploader: "kever", thumbnail: "https://i.ytimg.com/vi/r0x8ZKVkOMg/mqdefault.jpg", url: "https://www.youtube.com/watch?v=r0x8ZKVkOMg", file: "/x/HARDER.wav", bpm: 150, key: { key: "F#m", key_long: "F# minor", camelot: "11A", pc: 6, minor: true },
+        text: { bpm: 150, key: { key: "F#m", key_long: "F# minor", camelot: "11A", pc: 6, minor: true }, bpm_source: "title", key_source: "description", bpm_snippet: "[FREE] GUNNA X FUTURE TYPE BEAT \"HARDER” | 150 BPM • F# Minor", key_snippet: "Key: F# minor | Tempo: 130 BPM | Length: 1:54" },
+        analysis: { bpm: 150, bpm_alt: 75, key: { key: "F#m", key_long: "F# minor", camelot: "11A", pc: 6, minor: true, confidence: 0.9, relative: "A" }, duration: 114, peaks },
+        description: "[FREE] GUNNA X FUTURE TYPE BEAT \"HARDER\"\n\nKey: F# minor | Tempo: 130 BPM\n\nThis beat is free for non-profit use only. Purchase: https://bsta.rs/abc\nCredit (prod. kever) in title." },
+      { id: "b", title: "[FREE] Melodic Type Beat – “Empty Rooms” | Sad Dark Rap Instrumental", uploader: "nToucan", thumbnail: "https://i.ytimg.com/vi/oaVYP57RR2k/mqdefault.jpg", url: "https://www.youtube.com/watch?v=oaVYP57RR2k", file: "/x/b.wav", bpm: 99.4, key: { key: "Fm", key_long: "F minor", camelot: "4A", pc: 5, minor: true },
+        text: {}, analysis: { bpm: 99.4, bpm_alt: 198.8, key: { key: "Fm", key_long: "F minor", camelot: "4A", pc: 5, minor: true, confidence: 0.44, relative: "Ab" }, duration: 141, peaks }, description: "Usage: this beat is free for NON PROFIT / NON MONETIZED YOUTUBE VIDEOS" },
+      { id: "c", title: "[FREE] Melodic Type Beat - \"BLUR\" - Dark Beat 125 BPM", uploader: "Robert Tar", thumbnail: "https://i.ytimg.com/vi_webp/VlEjiPvxEAA/mqdefault.webp", url: "u", file: "/x/c.wav", bpm: 125, key: { key: "C#m", key_long: "C# minor", camelot: "12A", pc: 1, minor: true }, text: { bpm: 125, bpm_source: "title" }, analysis: { bpm: 125, key: { key: "E", key_long: "E major", pc: 4, minor: false, relative: "C#m", confidence: .6 }, duration: 160, peaks } },
+    ],
+  };
+}
+
+/* ============================================================ boot ====== */
+(async () => {
+  S = await call("getState");
+  render();
+  checkClipboard();
+})();
+</script>
+</body>
+</html>

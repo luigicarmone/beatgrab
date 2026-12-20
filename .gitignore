@@ -1,0 +1,4 @@
+build/
+JUCE/
+build_config.log
+__pycache__/

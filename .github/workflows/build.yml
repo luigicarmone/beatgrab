@@ -1,0 +1,50 @@
+# Builds the plugin for Windows and macOS. Download the "BeatGrab-windows" artifact,
+# unzip it into dist/windows/ and run install.ps1 on the Windows PC.
+name: build
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: JUCE
+        run: git clone --depth 1 --branch 8.0.10 https://github.com/juce-framework/JUCE.git JUCE
+      - name: WebView2 SDK
+        shell: pwsh
+        run: |
+          $wv = Join-Path $env:USERPROFILE "AppData\Local\PackageManagement\NuGet\Packages\Microsoft.Web.WebView2.1.0.1901.177"
+          New-Item -ItemType Directory -Force $wv | Out-Null
+          Invoke-WebRequest "https://www.nuget.org/api/v2/package/Microsoft.Web.WebView2/1.0.1901.177" -OutFile webview2.zip
+          Expand-Archive webview2.zip -DestinationPath $wv -Force
+      - name: UI
+        run: python tools/build_ui.py
+      - name: Build
+        run: |
+          cmake -B build -G "Visual Studio 17 2022" -A x64
+          cmake --build build --config Release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BeatGrab-windows
+          path: build/BeatGrab_artefacts/Release/VST3/
+
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: JUCE
+        run: git clone --depth 1 --branch 8.0.10 https://github.com/juce-framework/JUCE.git JUCE
+      - name: Build
+        run: |
+          python3 tools/build_ui.py
+          cmake -B build -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --config Release -j 4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BeatGrab-macos
+          path: |
+            build/BeatGrab_artefacts/Release/VST3/
+            build/BeatGrab_artefacts/Release/AU/

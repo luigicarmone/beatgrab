@@ -1,0 +1,51 @@
+#pragma once
+
+#include <juce_gui_extra/juce_gui_extra.h>
+#include "PluginProcessor.h"
+
+/** Native strip at the bottom of the window: the user drags the selected beat
+    from here straight into the FL Studio Playlist (or any DAW / Finder). */
+class DragBar : public juce::Component
+{
+public:
+    DragBar();
+    void setEntry (const juce::var& entry);
+
+    void paint (juce::Graphics&) override;
+    void mouseEnter (const juce::MouseEvent&) override;
+    void mouseExit (const juce::MouseEvent&) override;
+    void mouseDrag (const juce::MouseEvent&) override;
+    void mouseUp (const juce::MouseEvent&) override;
+
+private:
+    juce::File file;
+    juce::String title, bpm, key, camelot;
+    bool hover = false, dragging = false;
+};
+
+//==============================================================================
+class BeatGrabEditor : public juce::AudioProcessorEditor, private juce::Timer
+{
+public:
+    explicit BeatGrabEditor (BeatGrabProcessor&);
+    ~BeatGrabEditor() override;
+
+    void paint (juce::Graphics&) override;
+    void resized() override;
+
+private:
+    void timerCallback() override;
+    juce::WebBrowserComponent::Options makeOptions();
+    std::optional<juce::WebBrowserComponent::Resource> getResource (const juce::String& url);
+    void refreshDragBar();
+
+    BeatGrabProcessor& proc;
+    DragBar dragBar;
+    std::unique_ptr<juce::FileChooser> chooser;
+    bool wasPlaying = false;
+
+    // Declared last so it is destroyed first: its callbacks capture `this`.
+    juce::WebBrowserComponent web;
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (BeatGrabEditor)
+};
