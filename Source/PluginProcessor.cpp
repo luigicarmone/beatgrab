@@ -228,6 +228,40 @@ void BeatGrabProcessor::removeEntry (const String& entryId, bool deleteFile)
     notifyState();
 }
 
+void BeatGrabProcessor::updateEntry (const String& entryId, const var& changes)
+{
+    reloadHistory();
+    for (auto& e : history)
+    {
+        if (e["id"].toString() != entryId)
+            continue;
+
+        if (changes.hasProperty ("bpm") && (double) changes["bpm"] > 20.0)
+        {
+            set (e, "bpm", changes["bpm"]);
+            set (e, "bpmUser", true);
+        }
+        if (changes.hasProperty ("key") && changes["key"].isObject())
+        {
+            set (e, "key", changes["key"]);
+            set (e, "keyUser", true);
+        }
+        if (changes.hasProperty ("reset"))
+        {
+            // back to what the video / analysis said
+            auto text = e["text"];
+            auto an = e["analysis"];
+            set (e, "bpm", text.isObject() && ! text["bpm"].isVoid() ? text["bpm"] : an["bpm"]);
+            set (e, "key", text.isObject() && text["key"].isObject() ? text["key"] : an["key"]);
+            set (e, "bpmUser", false);
+            set (e, "keyUser", false);
+        }
+        break;
+    }
+    saveHistory();
+    notifyState();
+}
+
 //==============================================================================
 StringArray BeatGrabProcessor::helperArgs (const StringArray& extra) const
 {

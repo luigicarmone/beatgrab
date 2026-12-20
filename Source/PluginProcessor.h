@@ -46,6 +46,7 @@ public:
     void dismissJob (const juce::String& jobId);
     void selectEntry (const juce::String& entryId);
     void removeEntry (const juce::String& entryId, bool deleteFile);
+    void updateEntry (const juce::String& entryId, const juce::var& changes);   // manual BPM / key
     void setSettings (const juce::var& settings);
     void updateEngine();
     void runCheck();

@@ -49,6 +49,8 @@ target_compile_definitions(BeatGrab PUBLIC
 if(WIN32)
     # Embed the WebView2 loader so users don't need an extra DLL next to the plugin.
     target_compile_definitions(BeatGrab PUBLIC JUCE_USE_WIN_WEBVIEW2_WITH_STATIC_LINKING=1)
+    # Sources are UTF-8 (Italian UI strings)
+    target_compile_options(BeatGrab PRIVATE /utf-8)
 endif()
 
 target_link_libraries(BeatGrab

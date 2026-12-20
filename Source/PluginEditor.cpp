@@ -262,6 +262,13 @@ WebBrowserComponent::Options BeatGrabEditor::makeOptions()
             done ({});
         })
 
+        .withNativeFunction ("updateEntry", [this, str] (const Array<var>& a, NF done)
+        {
+            if (a.size() > 1)
+                proc.updateEntry (str (a, 0), a[1]);
+            done ({});
+        })
+
         .withNativeFunction ("reveal", [this, str] (const Array<var>& a, NF done)
         {
             File f (proc.findEntry (str (a, 0))["file"].toString());

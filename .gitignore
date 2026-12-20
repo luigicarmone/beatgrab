@@ -2,3 +2,5 @@ build/
 JUCE/
 build_config.log
 __pycache__/
+build-universal/
+dist/

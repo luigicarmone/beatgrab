@@ -39,6 +39,8 @@ else:
     EXTRA_PATHS = ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin"]
 # Never flash a console window when FL Studio runs us on Windows.
 NO_WINDOW = {"creationflags": 0x08000000} if IS_WIN else {}
+# The venv's own bin dir first: deno can come from the "deno" pip package.
+EXTRA_PATHS = [os.path.dirname(sys.executable)] + EXTRA_PATHS
 os.environ["PATH"] = os.pathsep.join(
     EXTRA_PATHS + [p for p in os.environ.get("PATH", "").split(os.pathsep) if p and p not in EXTRA_PATHS]
 )
@@ -56,6 +58,18 @@ def stage(name, label):
 
 def find_tool(name):
     return shutil.which(name)
+
+
+def find_ffmpeg():
+    """System ffmpeg if present, otherwise the one shipped by the imageio-ffmpeg package."""
+    path = shutil.which("ffmpeg")
+    if path:
+        return path
+    try:
+        import imageio_ffmpeg
+        return imageio_ffmpeg.get_ffmpeg_exe()
+    except Exception:  # noqa: BLE001
+        return None
 
 
 # ------------------------------------------------------------- key names ----
@@ -181,7 +195,7 @@ TP_MINOR = [5.0, 2.0, 3.5, 4.5, 2.0, 4.0, 2.0, 4.5, 3.5, 2.0, 1.5, 4.0]
 def decode_mono(path, sr=22050):
     import numpy as np
 
-    ffmpeg = find_tool("ffmpeg")
+    ffmpeg = find_ffmpeg()
     if not ffmpeg:
         raise RuntimeError("ffmpeg non trovato. Esegui di nuovo l'installazione (install.sh / install.ps1).")
     proc = subprocess.run(
@@ -257,7 +271,31 @@ def detect_bpm(y, sr):
     bpm = float(bpm_r) if abs(bpm - bpm_r) < 0.35 else round(bpm, 1)
     alt = bpm / 2 if bpm >= 120 else bpm * 2
     alt = round(alt, 1)
-    return {"bpm": int(bpm) if bpm.is_integer() else bpm, "bpm_alt": int(alt) if alt.is_integer() else alt}
+
+    # Other plausible readings (triplet 2:3 / 3:2, half, double), best first.
+    # Detection can't tell these apart reliably, so the UI offers them.
+    def tidy(v):
+        r = round(v)
+        return int(r) if abs(v - r) < 0.35 else round(v, 1)
+
+    best_score = score(bpm) if 70 <= bpm <= 180 else score(bpm / 2 if bpm > 180 else bpm * 2)
+    candidates = []
+    for ratio in (1.5, 2 / 3, 2, 0.5):
+        v = bpm * ratio
+        if not 60 <= v <= 200:
+            continue
+        probe = v
+        while probe < 70:
+            probe *= 2
+        while probe > 180:
+            probe /= 2
+        refined = float(max(np.arange(probe - 0.6, probe + 0.6, 0.05), key=score))
+        rel = max(0.0, min(1.0, score(refined) / (best_score + 1e-9)))
+        candidates.append({"bpm": tidy(refined * v / probe), "strength": round(float(rel), 2)})
+    candidates.sort(key=lambda c: -c["strength"])
+
+    return {"bpm": int(bpm) if bpm.is_integer() else bpm, "bpm_alt": int(alt) if alt.is_integer() else alt,
+            "bpm_candidates": candidates}
 
 
 def analyze_file(path):
@@ -335,7 +373,7 @@ class _Log:
 def cmd_download(url, out_dir, fmt):
     import yt_dlp
 
-    ffmpeg = find_tool("ffmpeg")
+    ffmpeg = find_ffmpeg()
     if not ffmpeg:
         raise RuntimeError("ffmpeg non trovato. Esegui di nuovo l'installazione (install.sh / install.ps1).")
     os.makedirs(out_dir, exist_ok=True)
@@ -368,7 +406,7 @@ def cmd_download(url, out_dir, fmt):
         "logger": _Log(),
         "progress_hooks": [hook],
         "postprocessors": [pp],
-        "ffmpeg_location": os.path.dirname(ffmpeg),
+        "ffmpeg_location": ffmpeg,
         "retries": 3,
     }
 
@@ -442,14 +480,14 @@ def cmd_analyze(path):
 
 def cmd_check():
     import yt_dlp
-    emit("check", ok=bool(find_tool("ffmpeg")), ytdlp=yt_dlp.version.__version__,
-         ffmpeg=find_tool("ffmpeg"), deno=find_tool("deno"),
+    emit("check", ok=bool(find_ffmpeg()), ytdlp=yt_dlp.version.__version__,
+         ffmpeg=find_ffmpeg(), deno=find_tool("deno"),
          python=sys.version.split()[0])
 
 
 def cmd_update():
     stage("updating", "Aggiornamento yt-dlp…")
-    proc = subprocess.run([sys.executable, "-m", "pip", "install", "-q", "-U", "yt-dlp[default]"],
+    proc = subprocess.run([sys.executable, "-m", "pip", "install", "-q", "-U", "yt-dlp[default]", "deno"],
                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, check=False, **NO_WINDOW)
     if proc.returncode != 0:
         raise RuntimeError("Aggiornamento fallito: " + proc.stdout.decode(errors="ignore")[-300:])

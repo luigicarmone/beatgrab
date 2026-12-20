@@ -22,10 +22,21 @@ jobs:
           Expand-Archive webview2.zip -DestinationPath $wv -Force
       - name: UI
         run: python tools/build_ui.py
+      - name: Configure
+        run: cmake -B build -G "Visual Studio 17 2022" -A x64
       - name: Build
+        shell: pwsh
         run: |
-          cmake -B build -G "Visual Studio 17 2022" -A x64
-          cmake --build build --config Release
+          cmake --build build --config Release 2>&1 | Tee-Object -FilePath build.log
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Report errors
+        if: failure()
+        shell: pwsh
+        run: |
+          if (Test-Path build.log) {
+            Get-Content build.log | Select-String -Pattern "error|fatal" | Select-Object -First 25 |
+              ForEach-Object { Write-Output ("::error::" + $_.Line.Trim()) }
+          }
       - uses: actions/upload-artifact@v4
         with:
           name: BeatGrab-windows

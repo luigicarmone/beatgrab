@@ -205,6 +205,10 @@ main { display: grid; grid-template-columns: minmax(260px, 34%) 1fr; min-height:
 .facts .val:hover { color: var(--lcd-glow); }
 .facts td.bad .val { color: var(--led-warn); }
 .mismatch { margin: 8px 0 0; color: var(--led-warn); font-size: 12px; }
+.fix { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 12px; }
+.fix .lbl { color: var(--ink-faint); font-size: 12px; margin-right: 4px; }
+.fix .linkish { margin: 0 0 0 6px; font-size: 12px; }
+.tapping { font-family: "Seg7"; color: var(--lcd-glow); font-size: 15px; margin-left: 4px; }
 
 /* player */
 .player { display: grid; grid-template-columns: 40px 1fr auto; gap: 12px; align-items: center; margin-top: 18px; }
@@ -496,6 +500,7 @@ function renderDetail() {
         <div class="leds">
           <span class="${text.bpm ? "lit" : ""}"><i class="dot"></i>TESTO</span>
           <span class="${v.bpmBad ? "bad" : (an.bpm ? "lit" : "")}"><i class="dot"></i>AUDIO</span>
+          <span class="${e.bpmUser ? "lit" : ""}"><i class="dot"></i>MANUALE</span>
         </div>
         <button class="copy" data-copy="${esc(bpmStr)}">Copia</button>
       </div>
@@ -510,11 +515,13 @@ function renderDetail() {
         <div class="leds">
           <span class="${text.key ? "lit" : ""}"><i class="dot"></i>TESTO</span>
           <span class="${v.keyBad ? "bad" : (an.key ? "lit" : "")}"><i class="dot"></i>AUDIO</span>
+          <span class="${e.keyUser ? "lit" : ""}"><i class="dot"></i>MANUALE</span>
         </div>
         <button class="copy" data-copy="${esc(kp ? kp.label : "")}">Copia</button>
       </div>
     </div>
     ${v.html}
+    ${fixHtml(e)}
 
     <div class="player">
       <button class="play" id="play" aria-label="Ascolta"></button>
@@ -544,7 +551,7 @@ function verdict(e) {
   if (tb !== null && ab !== null && !closeBpm(tb, ab)) {
     if (closeBpm(tb, ab * 2) || closeBpm(tb, ab / 2)) bpmNote = "metà/doppio";
     else bpmBad = true;
-  } else if (tb === null && an.bpm_alt) bpmNote = "o " + fmtBpm(an.bpm_alt);
+  }
 
   if (ak) {
     const sameKey = tk && tk.pc === ak.pc && !!tk.minor === !!ak.minor;
@@ -563,6 +570,70 @@ function verdict(e) {
     </table>
     ${bpmBad || keyBad ? `<p class="mismatch">Video e analisi non coincidono: ascolta prima di scegliere.</p>` : ""}`;
   return { html, bpmBad, keyBad };
+}
+
+/* ---- manual correction: other tempos, tap tempo, other keys ---- */
+const PCS = ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"];
+const ALIAS = { "Db": "C#", "D#": "Eb", "Gb": "F#", "G#": "Ab", "A#": "Bb" };
+const CAMELOT_MAJ = [8, 3, 10, 5, 12, 7, 2, 9, 4, 11, 6, 1];  // by pitch class
+const CAMELOT_MIN = [5, 12, 7, 2, 9, 4, 11, 6, 1, 8, 3, 10];
+function keyFromName(name) {
+  const m = /^([A-G][#b]?)(m?)$/.exec(name || ""); if (!m) return null;
+  const pc = PCS.indexOf(ALIAS[m[1]] || m[1]); if (pc < 0) return null;
+  const minor = m[2] === "m";
+  return { key: PCS[pc] + (minor ? "m" : ""), key_long: PCS[pc] + (minor ? " minor" : " major"), pc, minor,
+           camelot: (minor ? CAMELOT_MIN[pc] : CAMELOT_MAJ[pc]) + (minor ? "A" : "B") };
+}
+function relativeOf(k) { return k ? keyFromName(k.minor ? PCS[(k.pc + 3) % 12] : PCS[(k.pc + 9) % 12] + "m") : null; }
+
+function tempoOptions(e) {
+  const an = e.analysis || {};
+  const cur = num(e.bpm);
+  let opts = (an.bpm_candidates || []).map((c) => num(c.bpm));
+  if (!opts.length && cur) opts = [cur * 1.5, cur * 2 / 3, cur * 2, cur / 2].filter((v) => v >= 60 && v <= 200).map((v) => Math.round(v * 10) / 10);
+  [num((e.text || {}).bpm), num(an.bpm)].forEach((v) => { if (v) opts.unshift(v); });
+  const out = [];
+  opts.forEach((v) => { if (v && !closeBpm(v, cur) && !out.some((o) => closeBpm(o, v))) out.push(v); });
+  return out.slice(0, 3);
+}
+function keyOptions(e) {
+  const cur = e.key || {};
+  const list = [(e.text || {}).key, (e.analysis || {}).key, relativeOf(cur)];
+  const out = [];
+  list.forEach((k) => { if (k && k.key && !(k.pc === cur.pc && !!k.minor === !!cur.minor) && !out.some((o) => o.key === k.key)) out.push(keyFromName(k.key) || k); });
+  return out.slice(0, 2);
+}
+let taps = [];
+function tapBpm() {
+  if (taps.length < 4) return null;
+  const iv = taps.slice(1).map((t, i) => t - taps[i]).sort((a, b) => a - b);
+  return Math.round(600000 / iv[Math.floor(iv.length / 2)]) / 10;
+}
+function tapLabel() {
+  const b = tapBpm();
+  if (!taps.length) return "";
+  if (!b) return `<span class="tapping">continua a battere… (${taps.length})</span>`;
+  return `<span class="tapping">${fmtBpm(b)}</span> <button class="btn" data-setbpm="${Math.round(b)}">Usa ${Math.round(b)}</button>`;
+}
+function fixHtml(e) {
+  const tempos = tempoOptions(e), keys = keyOptions(e);
+  const rel = relativeOf(e.key);
+  return `
+    <div class="fix">
+      <span class="lbl">Non torna?</span>
+      ${tempos.map((t) => `<button class="btn" data-setbpm="${t}">${fmtBpm(t)} BPM</button>`).join("")}
+      ${keys.map((k) => `<button class="btn" data-setkey="${esc(k.key)}">${esc(k.key_long)}${rel && rel.key === k.key ? " (relativa)" : ""}</button>`).join("")}
+      <button class="btn" id="tap" title="Batti a tempo mentre ascolti (anche col tasto T)">Tap tempo</button>
+      <span id="tapOut">${tapLabel()}</span>
+      ${e.bpmUser || e.keyUser ? `<button class="linkish" data-act="resetvals">Torna ai valori rilevati</button>` : ""}
+    </div>`;
+}
+function tap() {
+  const now = performance.now();
+  if (taps.length && now - taps[taps.length - 1] > 2000) taps = [];
+  taps.push(now);
+  if (taps.length > 16) taps.shift();
+  const out = $("#tapOut"); if (out) out.innerHTML = tapLabel();
 }
 
 const LICENSE_RE = /(non[\s-]?profit|non[\s-]?commercial|for profit|free for|purchase|lease|licen[sc]e|licenza|buy|acquist|credit|prod\.?\s*by|uso commerciale)/i;
@@ -759,7 +830,7 @@ $("#scrim").addEventListener("click", () => { closeSettings(); $("#modal").class
 document.addEventListener("keydown", (ev) => { if (ev.key === "Escape") { closeSettings(); $("#modal").classList.add("hidden"); $("#scrim").classList.add("hidden"); } });
 
 document.addEventListener("click", async (ev) => {
-  const t = ev.target.closest("[data-id],[data-dismiss],[data-retry],[data-act],[data-copy],[data-url],[data-format],#clipGo,#clipNo,#toggleDesc,#play,#recheck,#chooseFolder,#openFolder2,#update,#openLog,#closeSettings");
+  const t = ev.target.closest("[data-setbpm],[data-setkey],#tap,[data-id],[data-dismiss],[data-retry],[data-act],[data-copy],[data-url],[data-format],#clipGo,#clipNo,#toggleDesc,#play,#recheck,#chooseFolder,#openFolder2,#update,#openLog,#closeSettings");
   if (!t) return;
   const e = selected();
   if (t.dataset.dismiss) return call("dismissJob", t.dataset.dismiss);
@@ -770,6 +841,10 @@ document.addEventListener("click", async (ev) => {
   if (t.dataset.act === "youtube" && e) return call("openUrl", e.url);
   if (t.dataset.act === "reveal" && e) { const ok = await call("reveal", e.id); if (!ok) toast("Il file non c'è più: è stato spostato o eliminato.", "error"); return; }
   if (t.dataset.act === "remove" && e) return confirmRemove(e);
+  if (t.dataset.act === "resetvals" && e) return call("updateEntry", e.id, { reset: true });
+  if (t.dataset.setbpm && e) { taps = []; await call("updateEntry", e.id, { bpm: Number(t.dataset.setbpm) }); return toast(`BPM impostato a ${fmtBpm(t.dataset.setbpm)}`); }
+  if (t.dataset.setkey && e) { await call("updateEntry", e.id, { key: keyFromName(t.dataset.setkey) }); return toast(`Tonalità impostata a ${keyFromName(t.dataset.setkey).key_long}`); }
+  if (t.id === "tap") return tap();
   if (t.id === "clipGo") { setHint(""); return submit(lastClipboard); }
   if (t.id === "clipNo") { dismissedClip = lastClipboard; return setHint(""); }
   if (t.id === "toggleDesc") { showFullDesc = !showFullDesc; return renderDetail(); }
@@ -780,12 +855,14 @@ document.addEventListener("click", async (ev) => {
   if (t.id === "update") return call("updateEngine");
   if (t.id === "openLog") return call("openLog");
   if (t.id === "closeSettings") return closeSettings();
-  if (t.dataset.id && t.dataset.id !== S.selectedId) { showFullDesc = false; return call("select", t.dataset.id); }
+  if (t.dataset.id && t.dataset.id !== S.selectedId) { showFullDesc = false; taps = []; return call("select", t.dataset.id); }
 });
 document.addEventListener("keydown", (ev) => {
   const row = ev.target.closest && ev.target.closest(".row");
   if (row && (ev.key === "Enter" || ev.key === " ")) { ev.preventDefault(); row.click(); }
-  if (ev.target === document.body && ev.key === " " && selected()) { ev.preventDefault(); $("#play") && $("#play").click(); }
+  const typing = /INPUT|TEXTAREA/.test(ev.target.tagName);
+  if (!typing && ev.key === " " && selected()) { ev.preventDefault(); $("#play") && $("#play").click(); }
+  if (!typing && (ev.key === "t" || ev.key === "T") && selected()) tap();
 });
 document.addEventListener("pointerdown", async (ev) => {
   if (ev.target.id !== "wave") return;
@@ -836,7 +913,7 @@ if (!hasJuce) {
         analysis: { bpm: 150, bpm_alt: 75, key: { key: "F#m", key_long: "F# minor", camelot: "11A", pc: 6, minor: true, confidence: 0.9, relative: "A" }, duration: 114, peaks },
         description: "[FREE] GUNNA X FUTURE TYPE BEAT \"HARDER\"\n\nKey: F# minor | Tempo: 130 BPM\n\nThis beat is free for non-profit use only. Purchase: https://bsta.rs/abc\nCredit (prod. kever) in title." },
       { id: "b", title: "[FREE] Melodic Type Beat – “Empty Rooms” | Sad Dark Rap Instrumental", uploader: "nToucan", thumbnail: "https://i.ytimg.com/vi/oaVYP57RR2k/mqdefault.jpg", url: "https://www.youtube.com/watch?v=oaVYP57RR2k", file: "/x/b.wav", bpm: 99.4, key: { key: "Fm", key_long: "F minor", camelot: "4A", pc: 5, minor: true },
-        text: {}, analysis: { bpm: 99.4, bpm_alt: 198.8, key: { key: "Fm", key_long: "F minor", camelot: "4A", pc: 5, minor: true, confidence: 0.44, relative: "Ab" }, duration: 141, peaks }, description: "Usage: this beat is free for NON PROFIT / NON MONETIZED YOUTUBE VIDEOS" },
+        text: {}, analysis: { bpm_candidates: [{ bpm: 150, strength: .8 }, { bpm: 66.3, strength: .5 }], bpm: 99.4, bpm_alt: 198.8, key: { key: "Fm", key_long: "F minor", camelot: "4A", pc: 5, minor: true, confidence: 0.44, relative: "Ab" }, duration: 141, peaks }, description: "Usage: this beat is free for NON PROFIT / NON MONETIZED YOUTUBE VIDEOS" },
       { id: "c", title: "[FREE] Melodic Type Beat - \"BLUR\" - Dark Beat 125 BPM", uploader: "Robert Tar", thumbnail: "https://i.ytimg.com/vi_webp/VlEjiPvxEAA/mqdefault.webp", url: "u", file: "/x/c.wav", bpm: 125, key: { key: "C#m", key_long: "C# minor", camelot: "12A", pc: 1, minor: true }, text: { bpm: 125, bpm_source: "title" }, analysis: { bpm: 125, key: { key: "E", key_long: "E major", pc: 4, minor: false, relative: "C#m", confidence: .6 }, duration: 160, peaks } },
     ],
   };
