@@ -278,6 +278,8 @@ select.field-in option { background: #1a1b21; }
 .dropzone { position: fixed; inset: 12px; z-index: 50; border-radius: 22px; border: 2px dashed rgba(255,181,71,.8); background: rgba(20,14,6,.7); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); display: grid; place-items: center; font: 800 22px var(--display); color: var(--amber); pointer-events: none; }
 
 /* wizard */
+.tour-block { position: fixed; inset: 0; z-index: 59; }
+.demo-tag { display: inline-block; font: 650 11px var(--ui); color: var(--amber); background: rgba(255,181,71,.14); border-radius: 6px; padding: 2px 8px; vertical-align: middle; margin-left: 10px; letter-spacing: 0; }
 .tour-hole { position: fixed; z-index: 60; border-radius: 18px; box-shadow: 0 0 0 9999px rgba(4,4,8,.66), 0 0 0 2px rgba(255,181,71,.8), 0 0 40px rgba(255,181,71,.35); transition: all .35s cubic-bezier(.2,.8,.2,1); pointer-events: none; }
 .tour-hole.none { box-shadow: 0 0 0 9999px rgba(4,4,8,.66); width: 0 !important; height: 0 !important; }
 .tour { position: fixed; z-index: 61; width: 340px; border-radius: 20px; padding: 20px; background: rgba(30,31,38,.86); transition: top .35s cubic-bezier(.2,.8,.2,1), left .35s cubic-bezier(.2,.8,.2,1); }
@@ -357,6 +359,7 @@ select.field-in option { background: #1a1b21; }
 <div class="modal glass hidden" id="modal" role="dialog" aria-modal="true"></div>
 <div class="toasts" id="toasts"></div>
 <div class="dropzone hidden" id="dropzone">Rilascia il link per scaricarlo</div>
+<div class="tour-block hidden" id="tourBlock"></div>
 <div class="tour-hole hidden" id="tourHole"></div>
 <div class="tour glass hidden" id="tour" role="dialog" aria-modal="true"></div>
 
@@ -466,7 +469,15 @@ function renderAmbient() {
   hide.classList.remove("on");
 }
 
-function selected() { return (S.history || []).find((e) => e.id === S.selectedId); }
+let tourDemo = null;
+function selected() { return tourDemo || (S.history || []).find((e) => e.id === S.selectedId); }
+function demoEntry() {
+  const k = keyFromName("Am");
+  const peaks = Array.from({ length: 360 }, (_, i) => Math.min(1, 0.22 + 0.55 * Math.abs(Math.sin(i / 6)) * (i > 30 ? 1 : 0.35) + ((i * 37) % 11) / 60));
+  return { id: "__demo__", demo: true, title: "Beat di esempio", uploader: "Esempio della guida", bpm: 140, key: k,
+    text: { bpm: 140, bpm_source: "title", key: k, key_source: "description" },
+    analysis: { bpm: 140, bpm_candidates: [{ bpm: 70 }, { bpm: 93.3 }], key: Object.assign({}, k, { confidence: 0.82 }), duration: 150, peaks } };
+}
 
 /* ------------------------------------------------------------ rail + jobs */
 function coverHtml(e, cls = "cover") {
@@ -530,7 +541,7 @@ function renderDetail() {
     <div class="hero">
       ${e.thumbnail ? `<img class="art" src="${esc(e.thumbnail)}" alt="">` : `<div class="art ph">${esc(initials(e.title))}</div>`}
       <div style="min-width:0">
-        <h1 title="${esc(e.title)}">${esc(beatName(e.title))}</h1>
+        <h1 title="${esc(e.title)}">${esc(beatName(e.title))}${e.demo ? `<span class="demo-tag">Esempio</span>` : ""}</h1>
         <div class="by">${esc(by)}</div>
         ${e.title !== beatName(e.title) ? `<div class="yt">${esc(e.title)}</div>` : ""}
         <div class="actions">
@@ -877,21 +888,21 @@ async function submit(url) {
 const TOUR = [
   { title: "Benvenuto in BeatGrab", text: "Ti mostro in 30 secondi come trasformare un link di YouTube in un beat pronto nella Playlist, con BPM e tonalità già sistemati." },
   { target: "#linkForm", title: "Incolla il link", text: "Copia il link del beat da YouTube e premi Incolla. Se ne hai già uno negli appunti te lo propongo io; puoi anche trascinarlo dal browser dentro la finestra." },
-  { target: "#stats", title: "BPM, tonalità, Camelot", text: "Li prendo dal titolo e dalla descrizione, dal database online per le canzoni ufficiali e li controllo analizzando l'audio. Le etichette sotto i numeri dicono da dove arrivano.", needs: "beat" },
-  { target: "#fix", title: "Se qualcosa non torna", text: "Un clic su un tempo alternativo, oppure Tap tempo: batti a tempo (anche col tasto T) mentre ascolti l'anteprima.", needs: "beat" },
+  { target: "#stats", title: "BPM, tonalità, Camelot", text: "Per ogni beat li prendo dal titolo e dalla descrizione, dal database online per le canzoni ufficiali, e li controllo analizzando l'audio. Le etichette sotto i numeri dicono da dove arrivano." },
+  { target: "#fix", title: "Se qualcosa non torna", text: "Un clic su un tempo alternativo, oppure Tap tempo: batti a tempo (anche col tasto T) mentre ascolti l'anteprima." },
   { target: "#tabs", title: "La tua libreria", text: "Tutto quello che scarichi o metti nella cartella dei beat finisce qui, già analizzato. Filtra per BPM, tonalità o chiavi compatibili per trovare il beat giusto." },
   { title: "Trascinalo in FL Studio", text: "Quando hai scelto il beat, prendilo dalla barra in fondo alla finestra e trascinalo nella Playlist o nel Channel Rack.", arrow: true },
 ];
 let tourIdx = -1;
-function startTour() { closeOverlays(); setView("beat"); tourIdx = 0; showTour(); }
+function startTour() { closeOverlays(); tourDemo = (S.history || []).find((e) => e.id === S.selectedId) ? null : demoEntry(); setView("beat"); $("#tourBlock").classList.remove("hidden"); tourIdx = 0; showTour(); }
 function endTour() {
-  tourIdx = -1; $("#tour").classList.add("hidden"); $("#tourHole").classList.add("hidden");
+  tourIdx = -1; $("#tour").classList.add("hidden"); $("#tourHole").classList.add("hidden"); $("#tourBlock").classList.add("hidden");
+  if (tourDemo) { tourDemo = null; render(); }
   call("setSettings", { onboarded: true });
 }
 function showTour() {
   const st = TOUR[tourIdx], hole = $("#tourHole"), box = $("#tour");
   let el = st.target ? $(st.target) : null;
-  if (el && st.needs === "beat" && !selected()) el = null;
   hole.classList.remove("hidden");
   box.classList.remove("hidden");
   const last = tourIdx === TOUR.length - 1;
@@ -1074,6 +1085,8 @@ if (!hasJuce) {
   setView(view);
   checkClipboard();
   if (S.settings && !S.settings.onboarded && S.setup && S.setup.ok) setTimeout(startTour, 400);
+  const st = !hasJuce && /step(\d)/.exec(location.hash);
+  if (st) setTimeout(() => { tourIdx = Number(st[1]); showTour(); }, 900);
 })();
 </script>
 </body>
