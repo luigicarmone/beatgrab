@@ -148,6 +148,15 @@ void BeatGrabProcessor::saveSettings()
     getAppDir().getChildFile ("settings.json").replaceWithText (JSON::toString (settings));
 }
 
+bool BeatGrabProcessor::isItalian() const
+{
+    auto l = settings["lang"].toString();
+    if (l == "it") return true;
+    if (l == "en") return false;
+    return SystemStats::getUserLanguage().startsWithIgnoreCase ("it")
+        || SystemStats::getDisplayLanguage().startsWithIgnoreCase ("it");
+}
+
 File BeatGrabProcessor::getSettingsOutputDir() const
 {
     return File (settings["outputDir"].toString());
@@ -164,6 +173,13 @@ void BeatGrabProcessor::setSettings (const var& s)
 
     if (s.hasProperty ("onboarded"))
         set (settings, "onboarded", (bool) s["onboarded"]);
+
+    if (s.hasProperty ("lang"))
+    {
+        auto l = s["lang"].toString();
+        if (l == "auto" || l == "it" || l == "en")
+            set (settings, "lang", l);
+    }
 
     if (s.hasProperty ("format"))
     {
@@ -746,6 +762,7 @@ var BeatGrabProcessor::getUiState()
     set (obj, "selectedId", selectedId);
     set (obj, "preview", getPreviewState());
     set (obj, "wrapper", String (getWrapperTypeDescription (wrapperType)));
+    set (obj, "lang", isItalian() ? "it" : "en");
    #if JUCE_WINDOWS
     set (obj, "platform", "windows");
    #else

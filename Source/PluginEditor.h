@@ -10,6 +10,7 @@ class DragBar : public juce::Component
 public:
     DragBar();
     void setEntry (const juce::var& entry);
+    void setItalian (bool shouldBeItalian) { if (italian != shouldBeItalian) { italian = shouldBeItalian; repaint(); } }
 
     void paint (juce::Graphics&) override;
     void mouseEnter (const juce::MouseEvent&) override;
@@ -20,7 +21,7 @@ public:
 private:
     juce::File file;
     juce::String title, bpm, key, camelot;
-    bool hover = false, dragging = false;
+    bool hover = false, dragging = false, italian = true;
 };
 
 //==============================================================================

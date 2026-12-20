@@ -75,7 +75,8 @@ void DragBar::paint (Graphics& g)
     {
         g.setColour (Palette::muted);
         g.setFont (FontOptions().withHeight (14.0f));
-        g.drawText ("Scarica o seleziona un beat: poi trascinalo da qui nella Playlist di FL Studio",
+        g.drawText (italian ? "Scarica o seleziona un beat: poi trascinalo da qui nella Playlist di FL Studio"
+                            : "Download or pick a beat, then drag it from here into the FL Studio Playlist",
                     inner, Justification::centredLeft, true);
         return;
     }
@@ -102,7 +103,9 @@ void DragBar::paint (Graphics& g)
     auto top = inner.removeFromTop (inner.getHeight() * 0.5f);
     g.setColour (Palette::text);
     g.setFont (FontOptions().withHeight (14.5f).withStyle ("Bold"));
-    g.drawText (dragging ? String::fromUTF8 ("Rilascia nella Playlist…") : "Trascina in FL Studio", top, Justification::bottomLeft, true);
+    g.drawText (dragging ? (italian ? String::fromUTF8 ("Rilascia nella Playlist…") : String::fromUTF8 ("Drop it in the Playlist…"))
+                         : (italian ? "Trascina in FL Studio" : "Drag into FL Studio"),
+                top, Justification::bottomLeft, true);
     g.setColour (Palette::muted);
     g.setFont (FontOptions().withHeight (12.5f));
     g.drawText (title, inner.withTrimmedTop (2.0f), Justification::topLeft, true);
@@ -178,6 +181,7 @@ void BeatGrabEditor::resized()
 
 void BeatGrabEditor::refreshDragBar()
 {
+    dragBar.setItalian (proc.isItalian());
     dragBar.setEntry (proc.getSelectedEntry());
 }
 
@@ -324,7 +328,7 @@ WebBrowserComponent::Options BeatGrabEditor::makeOptions()
 
         .withNativeFunction ("chooseFolder", [this] (const Array<var>&, NF done)
         {
-            chooser = std::make_unique<FileChooser> ("Cartella dove salvare i beat",
+            chooser = std::make_unique<FileChooser> (proc.isItalian() ? "Cartella dove salvare i beat" : "Folder to save beats in",
                                                      proc.getSettingsOutputDir());
             chooser->launchAsync (FileBrowserComponent::openMode | FileBrowserComponent::canSelectDirectories,
                                   [this, done] (const FileChooser& fc)

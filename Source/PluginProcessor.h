@@ -57,6 +57,7 @@ public:
     juce::var findEntry (const juce::String& entryId) const;
     juce::var getSelectedEntry() const { return findEntry (selectedId); }
     juce::File getSettingsOutputDir() const;
+    bool isItalian() const;   // effective UI language (settings "lang": auto / it / en)
 
     // preview
     void previewToggle (const juce::String& entryId);

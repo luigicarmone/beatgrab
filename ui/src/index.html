@@ -402,6 +402,151 @@ function beatName(title) {
 }
 function initials(title) { return (beatName(title).match(/[A-Za-z0-9]/) || ["♪"])[0].toUpperCase(); }
 
+/* ============================================================ i18n
+   The interface is written in Italian. In English every visible string (including
+   the ones coming from the plugin and from the engine) is translated on the fly. */
+let LANG = "it";
+const EN = {
+  "Beat": "Beat", "Libreria": "Library", "Recenti": "Recent", "Tutta la libreria": "Whole library",
+  "Incolla": "Paste", "Scarica": "Download", "Impostazioni": "Settings", "Apri la cartella dei beat": "Open the beats folder",
+  "Incolla il link di un beat o di una canzone su YouTube": "Paste a YouTube link to a beat or a song",
+  "Hai un link di YouTube negli appunti.": "There's a YouTube link on your clipboard.", "Scaricalo": "Download it", "Ignora": "Ignore",
+  "Incolla prima un link.": "Paste a link first.", "Gli appunti sono vuoti.": "The clipboard is empty.",
+  "Negli appunti non c'è un link di YouTube.": "There's no YouTube link on the clipboard.",
+  "Rilascia il link per scaricarlo": "Drop the link to download it",
+  "Pronto": "Ready", "Motore non installato": "Engine not installed", "Motore non raggiungibile": "Engine not reachable",
+  "Controllo del motore…": "Checking the engine…", "Aggiornamento del motore in corso…": "Updating the engine…",
+  "Qui compaiono i beat che scarichi.": "The beats you download show up here.",
+  "In coda": "Queued", "In coda…": "Queued…", "Avvio…": "Starting…", "Leggo il video…": "Reading the video…",
+  "In coda per l'analisi": "Queued for analysis", "Errore": "Error", "Riprova": "Retry", "Annulla": "Cancel", "Chiudi": "Close",
+  "Lettura informazioni del video…": "Reading video info…", "Cerco il brano nel database online…": "Looking the song up online…",
+  "Download audio…": "Downloading audio…", "Analisi BPM e tonalità…": "Analysing BPM and key…", "Rilevamento tonalità…": "Detecting the key…",
+  "Aggiornamento yt-dlp…": "Updating yt-dlp…",
+  "Che beat cerchiamo oggi?": "What are we looking for today?",
+  "Incolla un link qui sopra, oppure trascinalo nella finestra. Tutto quello che metti nella cartella dei beat compare in libreria da solo.":
+    "Paste a link above, or drag it into the window. Anything you put in the beats folder shows up in the library on its own.",
+  "Manca il motore di download": "The download engine is missing", "Controlla di nuovo": "Check again",
+  "Apri su YouTube": "Open on YouTube", "Mostra nel Finder": "Show in Finder", "Mostra nella cartella": "Show in folder", "Rimuovi": "Remove",
+  "Dalla tua cartella": "From your folder", "Dalla cartella": "From the folder", "File mancante": "File missing",
+  "Tempo": "Tempo", "Tonalità": "Key", "Camelot": "Camelot", "Copia": "Copy",
+  "Tonalità compatibili: aprile in libreria": "Compatible keys: open them in the library",
+  "Scelto da te": "Set by you", "Scelta da te": "Set by you", "Dal database": "From the database", "Dall'analisi audio": "From the audio analysis",
+  "Analisi d'accordo": "Analysis agrees",
+  "Fonte": "Source", "Video": "Video", "Nome del file": "File name", "Database online": "Online database", "Analisi audio": "Audio analysis",
+  "non indicato": "not stated", "titolo": "title", "descrizione": "description", "nome file": "file name", "metà/doppio": "half/double", "relativa": "relative",
+  "Le fonti non coincidono: ascolta prima di scegliere.": "The sources disagree: listen before you pick.",
+  "Non torna?": "Not right?", "Tap tempo": "Tap tempo", "Torna ai valori rilevati": "Back to the detected values",
+  "Batti a tempo mentre ascolti (anche col tasto T)": "Tap along while you listen (or press T)",
+  "Nella descrizione": "In the description", "Licenza": "License", "Descrizione completa": "Full description", "Nascondi descrizione": "Hide description",
+  "Ascolta": "Play", "Pausa": "Pause",
+  "Cerca titolo o artista": "Search title or artist", "Tutte le tonalità": "All keys", "Compatibili": "Compatible",
+  "Mostra i beat in tonalità compatibili (ruota di Camelot) con quello selezionato": "Show beats in keys compatible with the selected one (Camelot wheel)",
+  "Più recenti": "Newest", "Nome": "Name", "Aggiorna cartella": "Rescan folder", "Elimina tutto": "Delete all",
+  "Nessun beat con questi filtri.": "No beats match these filters.",
+  "La libreria è vuota: scarica un beat o mettine qualcuno nella cartella.": "The library is empty: download a beat or drop some into the folder.",
+  "Cartella controllata": "Folder rescanned", "La libreria è già vuota": "The library is already empty", "Seleziona prima un beat": "Select a beat first",
+  "Puoi svuotare solo la libreria (i file restano nella cartella e non verranno riaggiunti) oppure spostare anche tutti i file nel Cestino.":
+    "You can clear just the library (the files stay in the folder and won't be added back) or move every file to the Trash too.",
+  "Solo la libreria": "Library only", "Anche i file nel Cestino": "Files to Trash too",
+  "Puoi toglierlo solo dalla libreria o spostare anche il file nel Cestino.": "You can remove it from the library only, or move the file to the Trash too.",
+  "Solo dalla libreria": "Library only", "Sposta nel Cestino": "Move to Trash",
+  "Libreria svuotata (i file restano nella cartella)": "Library cleared (the files are still in the folder)",
+  "Il file non c'è più: è stato spostato o eliminato.": "The file is gone: it was moved or deleted.",
+  "File non trovato: è stato spostato o eliminato?": "File not found: was it moved or deleted?",
+  "Questo link è già in coda.": "This link is already queued.",
+  "Incolla un link valido (es. https://youtube.com/watch?v=…)": "Paste a valid link (e.g. https://youtube.com/watch?v=…)",
+  "Il motore non è installato: esegui lo script di installazione (install.sh su Mac, install.ps1 su Windows).":
+    "The engine isn't installed: run the install script (install.sh on Mac, install.ps1 on Windows).",
+  "Il video è privato.": "The video is private.", "Video non disponibile (rimosso o bloccato nel tuo paese).": "Video unavailable (removed or blocked in your country).",
+  "Video con limite di età: non scaricabile senza login.": "Age-restricted video: it can't be downloaded without signing in.",
+  "Link non valido: incolla un link di YouTube.": "Invalid link: paste a YouTube link.", "Playlist vuota.": "Empty playlist.",
+  "Download riuscito ma conversione fallita.": "Downloaded, but the conversion failed.", "Audio troppo corto per l'analisi.": "The audio is too short to analyse.",
+  "Cartella dei beat": "Beats folder", "Cambia cartella": "Change folder", "Apri nel Finder": "Open in Finder", "Apri in Esplora file": "Open in File Explorer",
+  "Tutti i file audio che metti qui entrano in libreria e vengono analizzati da soli.": "Every audio file you put here joins the library and gets analysed on its own.",
+  "Formato dei download": "Download format", "Motore di download": "Download engine", "trovato": "found", "non trovato": "not found",
+  "Aggiorna motore": "Update engine", "Aggiornamento…": "Updating…", "Apri log": "Open log",
+  "Se YouTube smette di scaricare, di solito basta aggiornare il motore.": "If YouTube stops downloading, updating the engine usually fixes it.",
+  "Guida": "Guide", "Rivedi la guida introduttiva": "Replay the intro tour", "Lingua": "Language", "Automatica": "Automatic",
+  "Benvenuto in BeatGrab": "Welcome to BeatGrab",
+  "Ti mostro in 30 secondi come trasformare un link di YouTube in un beat pronto nella Playlist, con BPM e tonalità già sistemati.":
+    "In 30 seconds: how a YouTube link becomes a beat in your Playlist, with BPM and key already sorted.",
+  "Incolla il link": "Paste the link",
+  "Copia il link del beat da YouTube e premi Incolla. Se ne hai già uno negli appunti te lo propongo io; puoi anche trascinarlo dal browser dentro la finestra.":
+    "Copy the beat's link on YouTube and press Paste. If there's one on your clipboard already I'll offer it; you can also drag it from the browser into the window.",
+  "BPM, tonalità, Camelot": "BPM, key, Camelot",
+  "Per ogni beat li prendo dal titolo e dalla descrizione, dal database online per le canzoni ufficiali, e li controllo analizzando l'audio. Le etichette sotto i numeri dicono da dove arrivano.":
+    "For every beat I read them from the title and description, from an online database for official songs, and check them against the audio. The labels under the numbers say where they came from.",
+  "Se qualcosa non torna": "If something's off",
+  "Un clic su un tempo alternativo, oppure Tap tempo: batti a tempo (anche col tasto T) mentre ascolti l'anteprima.":
+    "One click on an alternative tempo, or Tap tempo: tap along (or press T) while the preview plays.",
+  "La tua libreria": "Your library",
+  "Tutto quello che scarichi o metti nella cartella dei beat finisce qui, già analizzato. Filtra per BPM, tonalità o chiavi compatibili per trovare il beat giusto.":
+    "Everything you download or put in the beats folder lands here, already analysed. Filter by BPM, key or compatible keys to find the right beat.",
+  "Trascinalo in FL Studio": "Drag it into FL Studio",
+  "Quando hai scelto il beat, prendilo dalla barra in fondo alla finestra e trascinalo nella Playlist o nel Channel Rack.":
+    "Once you've picked the beat, grab it from the bar at the bottom of the window and drag it into the Playlist or the Channel Rack.",
+  "Salta": "Skip", "Indietro": "Back", "Avanti": "Next", "Mostrami": "Show me", "Inizia": "Start",
+  "Beat di esempio": "Sample beat", "Esempio della guida": "Tour example", "Esempio": "Example",
+};
+const EN_PATTERNS = [
+  [/^Dal (titolo|descrizione|nome file|testo)$/, (m) => "From the " + ({ titolo: "title", descrizione: "description", "nome file": "file name", testo: "text" })[m[1]]],
+  [/^Dall'analisi \((\d+)%\)$/, (m) => `From the analysis (${m[1]}%)`],
+  [/^Dall'analisi$/, () => "From the analysis"],
+  [/^Analisi: (.+)$/, (m) => `Analysis: ${m[1]}`],
+  [/^(\d+)% sicura$/, (m) => `${m[1]}% sure`],
+  [/^non trovato \((.*)\)$/, (m) => `not found (${m[1]})`],
+  [/^(.*) \(relativa\)$/, (m) => `${m[1]} (relative)`],
+  [/^continua a battere… \((\d+)\)$/, (m) => `keep tapping… (${m[1]})`],
+  [/^Usa (.+)$/, (m) => `Use ${m[1]}`],
+  [/^Analizzo la cartella \((\d+)\)$/, (m) => `Analysing the folder (${m[1]})`],
+  [/^Analisi della cartella: (\d+) file$/, (m) => `Folder analysis: ${m[1]} file${m[1] === "1" ? "" : "s"}`],
+  [/^(\d+) di (\d+)$/, (m) => `${m[1]} of ${m[2]}`],
+  [/^Compatibili con (.+)$/, (m) => `Compatible with ${m[1]}`],
+  [/^Eliminare tutti i (\d+) beat\?$/, (m) => `Delete all ${m[1]} beats?`],
+  [/^Rimuovere “(.*)”\?$/, (m) => `Remove “${m[1]}”?`],
+  [/^BPM impostato a (.+)$/, (m) => `BPM set to ${m[1]}`],
+  [/^Tonalità impostata a (.+)$/, (m) => `Key set to ${m[1]}`],
+  [/^Copiato: (.*)$/, (m) => `Copied: ${m[1]}`],
+  [/^Pronto: (.*)$/, (m) => `Ready: ${m[1]}`],
+  [/^Libreria svuotata, (\d+) file nel Cestino$/, (m) => `Library cleared, ${m[1]} file${m[1] === "1" ? "" : "s"} moved to the Trash`],
+  [/^Motore aggiornato \((.*)\)$/, (m) => `Engine updated (${m[1]})`],
+  [/^Conversione in (.*)…$/, (m) => `Converting to ${m[1]}…`],
+  [/^Il motore si è chiuso in modo inatteso \(codice (-?\d+)\)(.*)$/, (m) => `The engine quit unexpectedly (code ${m[1]})${m[2] ? " " + trText(m[2].trim()) : ""}`],
+  [/^YouTube ha bloccato il download\. Prova 'Aggiorna motore' nelle impostazioni\. (.*)$/s, (m) => `YouTube blocked the download. Try 'Update engine' in the settings. ${m[1]}`],
+  [/^(.+?) · (.+)$/, (m) => `${trText(m[1])} · ${m[2]}`],
+];
+function trText(s) {
+  if (LANG !== "en" || !s) return s;
+  if (Object.prototype.hasOwnProperty.call(EN, s)) return EN[s];
+  for (const [re, fn] of EN_PATTERNS) { const m = re.exec(s); if (m) return fn(m); }
+  return s;
+}
+const TR_ATTRS = ["placeholder", "title", "aria-label"];
+function translateNode(root) {
+  if (LANG !== "en" || !root) return;
+  if (root.nodeType === 3) {
+    const raw = root.nodeValue, s = raw.trim();
+    if (s) { const t = trText(s); if (t !== s) root.nodeValue = raw.replace(s, t); }
+    return;
+  }
+  if (root.nodeType !== 1 || root.tagName === "SCRIPT" || root.tagName === "STYLE") return;
+  for (const a of TR_ATTRS) if (root.hasAttribute(a)) { const v = root.getAttribute(a), t = trText(v); if (t !== v) root.setAttribute(a, t); }
+  if (root.matches && root.matches("input, textarea, [contenteditable]")) return;
+  for (const c of root.childNodes) translateNode(c);
+}
+function setLanguage(lang) {
+  LANG = lang === "en" ? "en" : "it";
+  document.documentElement.lang = LANG;
+  translateNode(document.body);
+}
+new MutationObserver((muts) => {
+  if (LANG !== "en") return;
+  for (const m of muts) {
+    if (m.type === "attributes") translateNode(m.target);
+    else for (const n of m.addedNodes) translateNode(n);
+  }
+}).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: TR_ATTRS });
+
 /* keys + Camelot */
 const PCS = ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"];
 const ALIAS = { Db: "C#", "D#": "Eb", Gb: "F#", "G#": "Ab", "A#": "Bb" };
@@ -491,7 +636,7 @@ function jobsHtml() {
   if (analyses.length) {
     const cur = analyses.find((j) => j.status === "running");
     html += `<div class="job"><div class="row1"><div class="nm">Analisi della cartella: ${analyses.length} file</div></div>
-      <div class="sub">${esc(cur ? beatName(cur.title) + ": " + (cur.label || "") : "In coda")}</div><div class="bar indef"><i></i></div></div>`;
+      <div class="sub">${esc(cur ? beatName(cur.title) + ": " + trText(cur.label || "") : "In coda")}</div><div class="bar indef"><i></i></div></div>`;
   }
   return html;
 }
@@ -536,7 +681,7 @@ function renderDetail() {
   const an = e.analysis || {}, k = e.key || {};
   const v = verdict(e);
   const note = (k.key || "").replace(/m$/, "");
-  const by = [e.uploader || (e.local ? "Dalla tua cartella" : ""), an.duration ? fmtTime(an.duration) : ""].filter(Boolean).join(", ");
+  const by = [trText(e.uploader || (e.local ? "Dalla tua cartella" : "")), an.duration ? fmtTime(an.duration) : ""].filter(Boolean).join(", ");
   d.innerHTML = `
     <div class="hero">
       ${e.thumbnail ? `<img class="art" src="${esc(e.thumbnail)}" alt="">` : `<div class="art ph">${esc(initials(e.title))}</div>`}
@@ -716,7 +861,9 @@ function emptyHtml() {
 function setupHtml() {
   return `<div class="empty"><div style="max-width:460px">
     <div class="big">Manca il motore di download</div>
-    <p>Va installato una volta sola: ${isWin() ? "apri PowerShell nella cartella di BeatGrab ed esegui <b>install.ps1</b>" : "apri <b>Installa BeatGrab.command</b>, oppure esegui <b>./install.sh</b> nella cartella del progetto"}.</p>
+    <p>${LANG === "en"
+      ? `It only needs installing once: ${isWin() ? "open PowerShell in the BeatGrab folder and run <b>install.ps1</b>" : "open <b>Installa BeatGrab.command</b>, or run <b>./install.sh</b> in the project folder"}.`
+      : `Va installato una volta sola: ${isWin() ? "apri PowerShell nella cartella di BeatGrab ed esegui <b>install.ps1</b>" : "apri <b>Installa BeatGrab.command</b>, oppure esegui <b>./install.sh</b> nella cartella del progetto"}.`}</p>
     <p style="margin-top:18px"><button class="btn primary" id="recheck">Controlla di nuovo</button></p>
   </div></div>`;
 }
@@ -837,6 +984,14 @@ function renderSettings() {
       <div class="kv"><span>yt-dlp</span><span>${esc(eng.ytdlp || "–")}</span><span>ffmpeg</span><span>${eng.ffmpeg ? "trovato" : "non trovato"}</span><span>deno</span><span>${eng.deno ? "trovato" : "non trovato"}</span></div>
       <div style="display:flex;gap:6px"><button class="btn" id="update" ${S.engineBusy ? "disabled" : ""}>${S.engineBusy ? "Aggiornamento…" : "Aggiorna motore"}</button><button class="btn quiet" id="openLog">Apri log</button></div>
       <p>Se YouTube smette di scaricare, di solito basta aggiornare il motore.</p>
+    </div>
+    <div class="field">
+      <label>Lingua</label>
+      <div class="seg" role="radiogroup">
+        <button class="${(s.lang || "auto") === "auto" ? "on" : ""}" data-lang="auto">Automatica</button>
+        <button class="${s.lang === "it" ? "on" : ""}" data-lang="it">Italiano</button>
+        <button class="${s.lang === "en" ? "on" : ""}" data-lang="en">English</button>
+      </div>
     </div>
     <div class="field">
       <label>Guida</label>
@@ -971,7 +1126,7 @@ $("#clearAll").addEventListener("click", () => {
 });
 
 document.addEventListener("click", async (ev) => {
-  const t = ev.target.closest("[data-view],[data-goto],[data-cplay],[data-compat],[data-setbpm],[data-setkey],#tap,[data-id],[data-dismiss],[data-retry],[data-act],[data-copy],[data-url],[data-format],#clipGo,#clipNo,#toggleDesc,#play,#recheck,#chooseFolder,#openFolder2,#update,#openLog,#closeSettings,#replayTour");
+  const t = ev.target.closest("[data-view],[data-goto],[data-cplay],[data-compat],[data-setbpm],[data-setkey],#tap,[data-id],[data-dismiss],[data-retry],[data-act],[data-copy],[data-url],[data-format],[data-lang],#clipGo,#clipNo,#toggleDesc,#play,#recheck,#chooseFolder,#openFolder2,#update,#openLog,#closeSettings,#replayTour");
   if (!t) return;
   const e = selected();
   if (t.dataset.view) return setView(t.dataset.view);
@@ -986,6 +1141,7 @@ document.addEventListener("click", async (ev) => {
   if (t.dataset.copy !== undefined) { if (!t.dataset.copy) return; await call("copyText", t.dataset.copy); return toast(`Copiato: ${t.dataset.copy}`); }
   if (t.dataset.url) return call("openUrl", t.dataset.url);
   if (t.dataset.format) return call("setSettings", { format: t.dataset.format });
+  if (t.dataset.lang) { await call("setSettings", { lang: t.dataset.lang }); return location.reload(); }
   if (t.dataset.act === "youtube" && e) return call("openUrl", e.url);
   if (t.dataset.act === "reveal" && e) { const ok = await call("reveal", e.id); if (!ok) toast("Il file non c'è più: è stato spostato o eliminato.", "error"); return; }
   if (t.dataset.act === "resetvals" && e) return call("updateEntry", e.id, { reset: true });
@@ -1058,7 +1214,8 @@ if (!hasJuce) {
   const h = location.hash;
   Mock.state = {
     setup: { ok: true }, engine: { ok: true, ytdlp: "2026.12.12", ffmpeg: "x", deno: "x" },
-    settings: { outputDir: "/Users/demo/Music/BeatGrab", format: "wav", onboarded: !h.includes("tour") }, engineBusy: false,
+    settings: { outputDir: "/Users/demo/Music/BeatGrab", format: "wav", onboarded: !h.includes("tour"), lang: h.includes("en") ? "en" : "it" }, engineBusy: false,
+    lang: h.includes("en") ? "en" : "it",
     preview: { id: "a", playing: true, position: 41, length: 114 },
     selectedId: h.includes("empty") ? "" : h.includes("song") ? "w" : "a",
     jobs: h.includes("empty") ? [] : [{ id: "j1", url: "u", status: "running", stage: "downloading", label: "Download audio…", pct: 62, title: "[FREE] Travis Scott Type Beat \"NEON\"", text: { bpm: 142, bpm_source: "title" } },
@@ -1081,6 +1238,7 @@ if (!hasJuce) {
 /* ============================================================ boot */
 (async () => {
   S = await call("getState");
+  setLanguage(S.lang || ((S.settings || {}).lang && S.settings.lang !== "auto" ? S.settings.lang : (navigator.language || "it").toLowerCase().startsWith("it") ? "it" : "en"));
   if (location.hash.includes("lib")) view = "lib";
   setView(view);
   checkClipboard();
