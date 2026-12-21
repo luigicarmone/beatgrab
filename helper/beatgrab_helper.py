@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""BeatGrab helper: downloads a YouTube beat, reads BPM/key from the title and
+"""BeatGrab helper: downloads a beat from any link yt-dlp supports (YouTube,
+SoundCloud, TikTok, Instagram, direct audio files…), reads BPM/key from the title and
 description, and detects them from the audio.
 
 Talks to the plugin with one JSON object per line on stdout. Everything else
@@ -467,8 +468,275 @@ class _Log:
         print("[yt-dlp error]", msg, file=sys.stderr)
 
 
+# Services whose audio is DRM-protected: yt-dlp can't fetch them, so say so
+# plainly instead of failing.
+_BLOCKED_HOSTS = [
+    (("open.spotify.com", "spotify.link", "music.apple.com", "deezer.com", "deezer.page.link",
+      "tidal.com", "listen.tidal.com", "music.amazon."),
+     "Spotify, Apple Music, Deezer, Tidal e Amazon Music sono protetti (DRM): incolla il link YouTube o SoundCloud dello stesso brano."),
+]
+
+
+# Splice. yt-dlp has no Splice extractor (pages give "Unsupported URL"), so the
+# page is read here. What a public page serves (checked 2026-12):
+# - a pack's demo track: a plain MP3 at a public, unsigned URL ("preview_mp3"
+#   asset of the pack). That is what gets downloaded.
+# - a single sample's preview: the page JSON carries a "preview_mp3" asset
+#   (a signed S3 URL valid for 6 hours). It is fetched right away and passed
+#   to the same conversion/analysis pipeline as every other download.
+_SPLICE_UA = ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
+              "(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36")
+_SPLICE_PACK = re.compile(r"^https?://(?:www\.)?splice\.com/sounds/packs/([^/?#]+)/([^/?#]+)", re.I)
+_SPLICE_PREVIEW_MSG = "Impossibile estrarre l'anteprima da questo link Splice"
+_SPLICE_PAGE_CACHE = {"url": None, "html": None}
+
+
+def is_splice_url(url: str) -> bool:
+    return "splice.com" in url and "/sounds/" in url
+
+
+def _splice_host(url):
+    host = re.sub(r"^[a-z]+://", "", url.lower()).split("/")[0].split(":")[0]
+    return host == "splice.com" or host.endswith(".splice.com")
+
+
+def _splice_get_page(page_url):
+    """Fetch a Splice page (HTML) once; None on any network/HTTP error."""
+    if _SPLICE_PAGE_CACHE["url"] == page_url and _SPLICE_PAGE_CACHE["html"] is not None:
+        return _SPLICE_PAGE_CACHE["html"]
+    import requests
+    try:
+        resp = requests.get(page_url, headers={"User-Agent": _SPLICE_UA}, timeout=15)
+    except Exception:  # noqa: BLE001
+        return None
+    if resp.status_code != 200 or not resp.text:
+        return None
+    _SPLICE_PAGE_CACHE["url"] = page_url
+    _SPLICE_PAGE_CACHE["html"] = resp.text
+    return resp.text
+
+
+def _splice_clean_url(u):
+    u = u.replace("\\u0026", "&").replace("\\/", "/").replace("&amp;", "&")
+    return u.strip().rstrip("\\")
+
+
+def _extract_splice_preview(html):
+    """Pull the preview_mp3 URL out of a Splice page's HTML/JSON."""
+    if not html:
+        return None
+    # Splice embeds JSON as a JS string, so quotes are often escaped (\").
+    text = html
+    for _ in range(2):
+        text = text.replace('\\"', '"').replace("\\/", "/")
+    text = text.replace("\\u0026", "&")
+    # Preferred: the file object whose asset_file_type_slug is preview_mp3.
+    # The fields can come in either order ("slug", "url" or "url", "slug").
+    for m in re.finditer(r'"asset_file_type_slug"\s*:\s*"preview_mp3"', text):
+        start = text.rfind("{", 0, m.start())
+        end = text.find("}", m.end())
+        obj = text[max(start, 0):end if end != -1 else len(text)]
+        u = re.search(r'"url"\s*:\s*"([^"]+)"', obj)
+        if u:
+            return _splice_clean_url(u.group(1))
+    # Fallback: any signed audio_samples MP3 URL on the page.
+    m = re.search(
+        r'https://spliceproduction\.s3\.us-west-1\.amazonaws\.com/audio_samples/[^"\'\s]+?\.mp3(?:\?[^"\'\s]*)?',
+        text,
+    )
+    if m:
+        return _splice_clean_url(m.group(0))
+    return None
+
+
+def get_splice_preview_url(page_url: str) -> str | None:
+    page = _splice_get_page(page_url)
+    if page is None:
+        return None
+    return _extract_splice_preview(page)
+
+
+def _splice_descramble(data):
+    """Undo Splice's preview scrambling, the same way its web player does.
+
+    The file is a header ("sp", 8-byte little-endian block size, 18-byte key)
+    followed by four blocks: blocks 0 and 2 are XORed with the repeating key,
+    blocks 1 and 3 are plain MP3. Without this, ffmpeg only decodes half the
+    audio. Plain files are returned untouched.
+    """
+    if len(data) < 28 or data[:2] != b"sp":
+        return data
+    block = int.from_bytes(data[2:10], "little")
+    if not block or block > len(data):
+        return data
+    key = data[10:28]
+    buf = bytearray(data)
+    total = len(buf)
+    for start in (28, 28 + 2 * block):
+        end = min(start + block, total)
+        for i in range(start, end):
+            buf[i] ^= key[(i - start) % len(key)]
+    return bytes(buf)
+
+
+def download_splice_preview(page_url: str, save_path: str) -> bool:
+    preview_url = get_splice_preview_url(page_url)
+    if not preview_url:
+        return False
+    import requests
+    try:
+        resp = requests.get(preview_url, headers={"User-Agent": _SPLICE_UA}, timeout=30)
+    except Exception:  # noqa: BLE001
+        return False
+    if resp.status_code != 200 or not resp.content:
+        return False
+    data = _splice_descramble(resp.content)
+    try:
+        with open(save_path, "wb") as f:
+            f.write(data)
+    except OSError:
+        return False
+    return True
+
+
+def _splice_sample_meta(page_url):
+    """Title/description/thumbnail for a Splice sample page."""
+    import html as _html
+    page = _splice_get_page(page_url)
+
+    def meta(*names):
+        if not page:
+            return None
+        for name in names:
+            m = re.search(r'<meta[^>]+(?:property|name)="' + re.escape(name) + r'"[^>]+content="([^"]*)"', page)
+            if m:
+                return _html.unescape(m.group(1))
+        return None
+
+    title = meta("og:title", "twitter:title")
+    if not title and page:
+        m = re.search(r"<title[^>]*>(.*?)</title>", page, re.S | re.I)
+        if m:
+            title = _html.unescape(m.group(1)).strip()
+    if title:
+        title = re.sub(r"\s*\|\s*Splice(?: Sounds)?\s*$", "", title).strip()
+    if not title:
+        path = re.sub(r"^[a-zA-Z][a-zA-Z0-9+.-]*://[^/]+", "", page_url).split("?")[0].strip("/")
+        slug = path.split("/")[-1] if path else ""
+        if not slug or re.fullmatch(r"[0-9a-f-]{16,}", slug, re.I):
+            slug = "Splice sample"
+        title = re.sub(r"[-_]+", " ", slug).strip().title() or "Splice sample"
+    return {
+        "title": title,
+        "description": meta("og:description", "description") or "",
+        "thumbnail": meta("og:image"),
+        "uploader": "Splice",
+        "webpage_url": meta("og:url") or page_url,
+    }
+
+
+def _splice_pack_demo(page):
+    """(demo_url, title, description, thumbnail) from a Splice pack page's HTML."""
+    import html as _html
+
+    def meta(prop):
+        m = re.search(r'<meta[^>]+property="og:' + prop + r'"[^>]+content="([^"]*)"', page)
+        return _html.unescape(m.group(1)) if m else None
+
+    title = meta("title") or "Splice pack"
+    title = re.sub(r"\s*\|\s*Splice(?: Sounds)?\s*$", "", title)
+    m = re.match(r"(.+?):\s.*?\bby\s+(.+)$", title)  # pack: "Name: Hip Hop Sample Pack by Vendor"
+    if m:
+        title = f"{m.group(1)} - {m.group(2)} (Splice demo)"
+    thumb = meta("image")
+
+    demo_re = r'https://[^"\\\s]+/sample_pack_demos/[^"\\\s]+?\.mp3'
+    demo = None
+    # The pack's own demo sits in the same asset list as its cover image; the
+    # page also lists related packs, each with their own demo.
+    cover = "/".join(thumb.split("/")[-2:]) if thumb else None
+    if cover:
+        for block in re.finditer(r'asset_files\\?"\s*:\s*\[(.*?)\]', page, re.S):
+            if cover in block.group(1):
+                d = re.search(demo_re, block.group(1))
+                if d:
+                    demo = d.group(0)
+                    break
+    if not demo:
+        from collections import Counter
+        found = Counter(re.findall(demo_re, page)).most_common(1)
+        demo = found[0][0] if found else None
+    return demo, title, meta("description") or "", thumb
+
+
+def _resolve_splice(url):
+    """For a Splice pack link: (direct audio URL, metadata overrides). Other
+    links pass through untouched. Sample pages are handled before this in
+    cmd_download via download_splice_preview()."""
+    if "-scrambled/" in url.lower() and "splice" in url.lower():
+        raise RuntimeError(_SPLICE_PREVIEW_MSG)
+    if not _splice_host(url):
+        return url, None
+    m = _SPLICE_PACK.match(url)
+    if not m:
+        raise RuntimeError(_SPLICE_PREVIEW_MSG)
+    import urllib.request
+    page_url = f"https://splice.com/sounds/packs/{m.group(1)}/{m.group(2)}"
+    req = urllib.request.Request(page_url, headers={"User-Agent": "Mozilla/5.0", "Accept": "text/html"})
+    try:
+        with urllib.request.urlopen(req, timeout=15) as r:
+            page = r.read().decode("utf-8", "replace")
+    except Exception as e:
+        if getattr(e, "code", None) == 404:
+            raise RuntimeError("Pack Splice non trovato: controlla il link.")
+        raise RuntimeError("Non riesco a raggiungere il sito: controlla il link e la connessione.")
+    demo, title, description, thumb = _splice_pack_demo(page)
+    if not demo:
+        raise RuntimeError("Questo pack Splice non ha una demo pubblica da scaricare.")
+    return demo, {"title": title, "description": description, "thumbnail": thumb,
+                  "uploader": m.group(1).replace("-", " ").title(), "webpage_url": page_url}
+
+
+def _blocked(url):
+    low = url.lower()
+    host = re.sub(r"^[a-z]+://", "", low).split("/")[0]
+    for hosts, msg in _BLOCKED_HOSTS:
+        if any(host == h or host.endswith("." + h) or (h.endswith(".") and h in host) for h in hosts):
+            return msg
+    return None
+
+
+def _convert_audio(src, tmp, fmt, ffmpeg):
+    """Convert a local audio file to fmt (wav/mp3) with ffmpeg."""
+    dest = os.path.join(tmp, "converted." + fmt)
+    cmd = [ffmpeg, "-hide_banner", "-loglevel", "error", "-y", "-i", src, "-vn"]
+    if fmt == "mp3":
+        cmd += ["-acodec", "libmp3lame", "-b:a", "320k"]
+    else:
+        cmd += ["-acodec", "pcm_s16le"]
+    cmd.append(dest)
+    proc = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False, **NO_WINDOW)
+    if proc.returncode != 0 or not os.path.exists(dest) or os.path.getsize(dest) == 0:
+        detail = proc.stderr.decode(errors="ignore").strip()
+        if detail:
+            print("[ffmpeg]", detail, file=sys.stderr)
+        raise RuntimeError("Download riuscito ma conversione fallita.")
+    return dest
+
+
 def cmd_download(url, out_dir, fmt):
     import yt_dlp
+
+    blocked = _blocked(url)
+    if blocked:
+        raise RuntimeError(blocked)
+
+    # Splice sample pages: extract the signed preview MP3 URL and download it
+    # right away (the URL expires), then run the usual conversion/analysis.
+    splice_preview = is_splice_url(url) and _splice_host(url) and not _SPLICE_PACK.match(url)
+    overrides = None
+    if not splice_preview:
+        url, overrides = _resolve_splice(url)
 
     ffmpeg = find_ffmpeg()
     if not ffmpeg:
@@ -476,71 +744,105 @@ def cmd_download(url, out_dir, fmt):
     os.makedirs(out_dir, exist_ok=True)
     tmp = tempfile.mkdtemp(prefix="beatgrab_")
 
-    last_pct = [-1]
+    if splice_preview:
+        stage("downloading", "Download anteprima Splice…")
+        preview_path = os.path.join(tmp, "splice_preview.mp3")
+        if not download_splice_preview(url, preview_path):
+            raise RuntimeError(_SPLICE_PREVIEW_MSG)
+        meta = _splice_sample_meta(url)
+        title = meta["title"]
+        description = meta["description"]
+        uploader = meta["uploader"]
+        webpage_url = meta["webpage_url"]
+        info = {
+            "id": None, "title": title, "uploader": uploader, "channel": uploader,
+            "description": description, "thumbnail": meta["thumbnail"],
+            "webpage_url": webpage_url,
+        }
+        emit("meta", id=None, title=title, uploader=uploader, description=description,
+             thumbnail=info.get("thumbnail"), duration=None, webpage_url=webpage_url)
+        text = parse_text(title, description)
+        emit("text_info", **{k: v for k, v in text.items() if v is not None})
+        db = None
+        if not (text.get("bpm") and text.get("key")) and song_query(title, info.get("artist"), info.get("track")):
+            stage("database", "Cerco il brano nel database online…")
+            db = db_lookup(title, info.get("artist"), info.get("track"))
+            if db:
+                emit("db_info", **db)
+        stage("converting", "Conversione in " + fmt.upper() + "…")
+        src = _convert_audio(preview_path, tmp, fmt, ffmpeg)
+    else:
+        last_pct = [-1]
 
-    def hook(d):
-        if d.get("status") == "downloading":
-            total = d.get("total_bytes") or d.get("total_bytes_estimate") or 0
-            done = d.get("downloaded_bytes") or 0
-            if total:
-                pct = int(done * 100 / total)
-                if pct != last_pct[0]:
-                    last_pct[0] = pct
-                    emit("progress", pct=pct, speed=d.get("speed"), eta=d.get("eta"))
-        elif d.get("status") == "finished":
-            stage("converting", "Conversione in " + fmt.upper() + "…")
+        def hook(d):
+            if d.get("status") == "downloading":
+                total = d.get("total_bytes") or d.get("total_bytes_estimate") or 0
+                done = d.get("downloaded_bytes") or 0
+                if total:
+                    pct = int(done * 100 / total)
+                    if pct != last_pct[0]:
+                        last_pct[0] = pct
+                        emit("progress", pct=pct, speed=d.get("speed"), eta=d.get("eta"))
+            elif d.get("status") == "finished":
+                stage("converting", "Conversione in " + fmt.upper() + "…")
 
-    pp = {"key": "FFmpegExtractAudio", "preferredcodec": fmt}
-    if fmt == "mp3":
-        pp["preferredquality"] = "320"
-    opts = {
-        "format": "bestaudio/best",
-        "outtmpl": os.path.join(tmp, "%(id)s.%(ext)s"),
-        "noplaylist": True,
-        "quiet": True,
-        "no_warnings": False,
-        "noprogress": True,
-        "logger": _Log(),
-        "progress_hooks": [hook],
-        "postprocessors": [pp],
-        "ffmpeg_location": ffmpeg,
-        "retries": 3,
-    }
+        pp = {"key": "FFmpegExtractAudio", "preferredcodec": fmt}
+        if fmt == "mp3":
+            pp["preferredquality"] = "320"
+        opts = {
+            "format": "bestaudio/best",
+            "outtmpl": os.path.join(tmp, "%(id)s.%(ext)s"),
+            "noplaylist": True,
+            "quiet": True,
+            "no_warnings": False,
+            "noprogress": True,
+            "logger": _Log(),
+            "progress_hooks": [hook],
+            "postprocessors": [pp],
+            "ffmpeg_location": ffmpeg,
+            "retries": 3,
+        }
 
-    stage("metadata", "Lettura informazioni del video…")
-    try:
-        with yt_dlp.YoutubeDL(opts) as ydl:
-            info = ydl.extract_info(url, download=False)
-            if info.get("_type") == "playlist":
-                entries = [e for e in (info.get("entries") or []) if e]
-                if not entries:
-                    raise RuntimeError("Playlist vuota.")
-                info = entries[0]
-            title = info.get("title") or "beat"
-            description = info.get("description") or ""
-            emit("meta",
-                 id=info.get("id"), title=title, uploader=info.get("uploader") or info.get("channel"),
-                 description=description, thumbnail=info.get("thumbnail"),
-                 duration=info.get("duration"), webpage_url=info.get("webpage_url") or url)
-            text = parse_text(title, description)
-            emit("text_info", **{k: v for k, v in text.items() if v is not None})
-            db = None
-            if not (text.get("bpm") and text.get("key")) and song_query(title, info.get("artist"), info.get("track")):
-                stage("database", "Cerco il brano nel database online…")
-                db = db_lookup(title, info.get("artist"), info.get("track"))
-                if db:
-                    emit("db_info", **db)
+        stage("metadata", "Lettura informazioni dal link…")
+        try:
+            with yt_dlp.YoutubeDL(opts) as ydl:
+                info = ydl.extract_info(url, download=False)
+                if info.get("_type") == "playlist":
+                    entries = [e for e in (info.get("entries") or []) if e]
+                    if not entries:
+                        raise RuntimeError("Playlist vuota.")
+                    info = entries[0]
+                if overrides:
+                    info.update({k: v for k, v in overrides.items() if v})
+                title = info.get("title") or "beat"
+                description = info.get("description") or ""
+                if re.search(r"<(a|br|p|div)\b", description, re.I):  # SoundCloud & co. send HTML
+                    import html
+                    description = re.sub(r"<br\s*/?>|</p>", "\n", description, flags=re.I)
+                    description = html.unescape(re.sub(r"<[^>]+>", "", description)).strip()
+                emit("meta",
+                     id=info.get("id"), title=title, uploader=info.get("uploader") or info.get("channel"),
+                     description=description, thumbnail=info.get("thumbnail"),
+                     duration=info.get("duration"), webpage_url=info.get("webpage_url") or url)
+                text = parse_text(title, description)
+                emit("text_info", **{k: v for k, v in text.items() if v is not None})
+                db = None
+                if not (text.get("bpm") and text.get("key")) and song_query(title, info.get("artist"), info.get("track")):
+                    stage("database", "Cerco il brano nel database online…")
+                    db = db_lookup(title, info.get("artist"), info.get("track"))
+                    if db:
+                        emit("db_info", **db)
 
-            stage("downloading", "Download audio…")
-            ydl.process_ie_result(info, download=True)
-    except yt_dlp.utils.DownloadError as e:
-        msg = str(e).replace("ERROR: ", "")
-        raise RuntimeError(_friendly_error(msg))
+                stage("downloading", "Download audio…")
+                ydl.process_ie_result(info, download=True)
+        except yt_dlp.utils.DownloadError as e:
+            msg = str(e).replace("ERROR: ", "")
+            raise RuntimeError(_friendly_error(msg, url))
 
-    files = [f for f in os.listdir(tmp) if f.lower().endswith("." + fmt)]
-    if not files:
-        raise RuntimeError("Download riuscito ma conversione fallita.")
-    src = os.path.join(tmp, files[0])
+        files = [f for f in os.listdir(tmp) if f.lower().endswith("." + fmt)]
+        if not files:
+            raise RuntimeError("Download riuscito ma conversione fallita.")
+        src = os.path.join(tmp, files[0])
 
     analysis = analyze_file(src)
 
@@ -562,18 +864,26 @@ def cmd_download(url, out_dir, fmt):
          bpm=bpm, key=key_obj)
 
 
-def _friendly_error(msg):
+def _friendly_error(msg, url=""):
     low = msg.lower()
+    youtube = bool(re.search(r"(youtube\.com|youtu\.be)", url, re.I))
+    if "failed to resolve" in low or "name or service not known" in low or "getaddrinfo" in low or "timed out" in low:
+        return "Non riesco a raggiungere il sito: controlla il link e la connessione."
     if "private" in low:
-        return "Il video è privato."
-    if "unavailable" in low or "not available" in low:
-        return "Video non disponibile (rimosso o bloccato nel tuo paese)."
+        return "Il contenuto è privato."
+    if "unsupported url" in low or "is not a valid url" in low:
+        return "Da questo link non riesco a scaricare audio: il sito non è supportato o la pagina non contiene audio."
+    if "no video formats" in low or "requested format is not available" in low or "no media" in low:
+        return "In questo link non c'è audio da scaricare."
     if "sign in" in low and "age" in low:
         return "Video con limite di età: non scaricabile senza login."
-    if "unsupported url" in low or "is not a valid url" in low:
-        return "Link non valido: incolla un link di YouTube."
+    if "login" in low or "log in" in low or "cookies" in low or "sign in" in low:
+        return "Questo contenuto richiede il login sul sito: non posso scaricarlo."
+    if "unavailable" in low or "not available" in low or "http error 404" in low:
+        return "Contenuto non disponibile (rimosso o bloccato nel tuo paese)."
     if "http error 403" in low or "signature" in low or "nsig" in low or "challenge" in low:
-        return "YouTube ha bloccato il download. Prova 'Aggiorna motore' nelle impostazioni. (" + msg[:160] + ")"
+        site = "YouTube" if youtube else "Il sito"
+        return site + " ha bloccato il download. Prova 'Aggiorna motore' nelle impostazioni. (" + msg[:160] + ")"
     return msg[:300]
 
 

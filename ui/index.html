@@ -318,7 +318,7 @@ select.field-in option { background: #1a1b21; }
   <section>
     <form class="linkbar glass" id="linkForm" autocomplete="off">
       <svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>
-      <input id="url" type="text" spellcheck="false" placeholder="Incolla il link di un beat o di una canzone su YouTube">
+      <input id="url" type="text" spellcheck="false" placeholder="Incolla un link: YouTube, SoundCloud, TikTok, Instagram, file audio…">
       <button type="button" class="btn" id="paste">Incolla</button>
       <button type="submit" class="btn primary" id="go">Scarica</button>
     </form>
@@ -389,6 +389,20 @@ const num = (v) => (v === null || v === undefined || v === "" || isNaN(Number(v)
 const fmtBpm = (v) => { const n = num(v); return n === null ? "" : (Number.isInteger(n) ? String(n) : n.toFixed(1)); };
 const fmtTime = (s) => { s = Math.max(0, Math.floor(s || 0)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
 const isYouTube = (s) => /^(https?:\/\/)?((www|m|music)\.)?(youtube\.com\/(watch|shorts|live)|youtu\.be\/)/i.test((s || "").trim());
+/* Any link the engine can try (the Paste button and drag & drop take these). */
+const isLink = (s) => { s = (s || "").trim(); return !/\s/.test(s) && /^(https?:\/\/)?([\w-]+\.)+[a-z]{2,}(:\d+)?(\/\S*)?$/i.test(s); };
+const SITES = [
+  [/(^|\.)(youtube\.com|youtu\.be)$/, "YouTube"], [/(^|\.)soundcloud\.com$|^on\.soundcloud\.com$/, "SoundCloud"],
+  [/(^|\.)tiktok\.com$/, "TikTok"], [/(^|\.)instagram\.com$/, "Instagram"], [/(^|\.)(x|twitter)\.com$/, "X"],
+  [/(^|\.)vimeo\.com$/, "Vimeo"], [/(^|\.)bandcamp\.com$/, "Bandcamp"], [/(^|\.)(facebook\.com|fb\.watch)$/, "Facebook"],
+  [/(^|\.)mixcloud\.com$/, "Mixcloud"], [/(^|\.)audiomack\.com$/, "Audiomack"], [/(^|\.)twitch\.tv$/, "Twitch"],
+  [/(^|\.)dailymotion\.com$/, "Dailymotion"], [/(^|\.)reddit\.com$/, "Reddit"], [/(^|\.)archive\.org$/, "Internet Archive"],
+  [/(^|\.)splice\.com$/, "Splice"],
+];
+function linkHost(u) { const m = /^(?:https?:\/\/)?([^\/?#:]+)/i.exec((u || "").trim()); return m && m[1].includes(".") ? m[1].toLowerCase().replace(/^www\./, "") : ""; }
+function siteName(u) { const h = linkHost(u); if (!h) return ""; const s = SITES.find(([re]) => re.test(h)); return s ? s[1] : h; }
+/* Clipboard offers stay quiet for ordinary web links: known media sites and direct audio/video files only. */
+const isMediaLink = (s) => isLink(s) && (SITES.some(([re]) => re.test(linkHost(s))) || /\.(mp3|wav|m4a|aac|flac|ogg|opus|aiff?|mp4|mov|webm)(\?\S*)?$/i.test(s.trim()));
 const isWin = () => S.platform === "windows";
 const closeBpm = (a, b) => Math.abs(a - b) <= 1.5;
 const SRC_WORD = { title: "titolo", description: "descrizione", filename: "nome file" };
@@ -409,10 +423,10 @@ let LANG = "it";
 const EN = {
   "Beat": "Beat", "Libreria": "Library", "Recenti": "Recent", "Tutta la libreria": "Whole library",
   "Incolla": "Paste", "Scarica": "Download", "Impostazioni": "Settings", "Apri la cartella dei beat": "Open the beats folder",
-  "Incolla il link di un beat o di una canzone su YouTube": "Paste a YouTube link to a beat or a song",
-  "Hai un link di YouTube negli appunti.": "There's a YouTube link on your clipboard.", "Scaricalo": "Download it", "Ignora": "Ignore",
+  "Incolla un link: YouTube, SoundCloud, TikTok, Instagram, file audio…": "Paste a link: YouTube, SoundCloud, TikTok, Instagram, audio files…",
+  "Hai un link negli appunti.": "There's a link on your clipboard.", "Apri la pagina originale": "Open the original page", "Scaricalo": "Download it", "Ignora": "Ignore",
   "Incolla prima un link.": "Paste a link first.", "Gli appunti sono vuoti.": "The clipboard is empty.",
-  "Negli appunti non c'è un link di YouTube.": "There's no YouTube link on the clipboard.",
+  "Negli appunti non c'è un link.": "There's no link on the clipboard.",
   "Rilascia il link per scaricarlo": "Drop the link to download it",
   "Pronto": "Ready", "Motore non installato": "Engine not installed", "Motore non raggiungibile": "Engine not reachable",
   "Controllo del motore…": "Checking the engine…", "Aggiornamento del motore in corso…": "Updating the engine…",
@@ -454,12 +468,22 @@ const EN = {
   "Il file non c'è più: è stato spostato o eliminato.": "The file is gone: it was moved or deleted.",
   "File non trovato: è stato spostato o eliminato?": "File not found: was it moved or deleted?",
   "Questo link è già in coda.": "This link is already queued.",
-  "Incolla un link valido (es. https://youtube.com/watch?v=…)": "Paste a valid link (e.g. https://youtube.com/watch?v=…)",
+  "Incolla un link valido (es. https://soundcloud.com/… o https://youtube.com/watch?v=…)": "Paste a valid link (e.g. https://soundcloud.com/… or https://youtube.com/watch?v=…)",
   "Il motore non è installato: esegui lo script di installazione (install.sh su Mac, install.ps1 su Windows).":
     "The engine isn't installed: run the install script (install.sh on Mac, install.ps1 on Windows).",
-  "Il video è privato.": "The video is private.", "Video non disponibile (rimosso o bloccato nel tuo paese).": "Video unavailable (removed or blocked in your country).",
+  "Il contenuto è privato.": "This content is private.", "Contenuto non disponibile (rimosso o bloccato nel tuo paese).": "Content unavailable (removed or blocked in your country).",
+  "Da questo link non riesco a scaricare audio: il sito non è supportato o la pagina non contiene audio.": "I can't get audio from this link: the site isn't supported or the page has no audio.",
+  "In questo link non c'è audio da scaricare.": "There's no audio to download at this link.",
+  "Questo contenuto richiede il login sul sito: non posso scaricarlo.": "This content needs you to sign in on the site, so I can't download it.",
+  "Spotify, Apple Music, Deezer, Tidal e Amazon Music sono protetti (DRM): incolla il link YouTube o SoundCloud dello stesso brano.": "Spotify, Apple Music, Deezer, Tidal and Amazon Music are DRM-protected: paste the YouTube or SoundCloud link of the same track.",
+  "Impossibile estrarre l'anteprima da questo link Splice": "Couldn't extract the preview from this Splice link",
+  "Download anteprima Splice…": "Downloading Splice preview…",
+  "Pack Splice non trovato: controlla il link.": "Splice pack not found: check the link.",
+  "Questo pack Splice non ha una demo pubblica da scaricare.": "This Splice pack has no public demo to download.",
+  "Lettura informazioni dal link…": "Reading the link…",
+  "Non riesco a raggiungere il sito: controlla il link e la connessione.": "I can't reach the site: check the link and your connection.",
   "Video con limite di età: non scaricabile senza login.": "Age-restricted video: it can't be downloaded without signing in.",
-  "Link non valido: incolla un link di YouTube.": "Invalid link: paste a YouTube link.", "Playlist vuota.": "Empty playlist.",
+"Playlist vuota.": "Empty playlist.",
   "Download riuscito ma conversione fallita.": "Downloaded, but the conversion failed.", "Audio troppo corto per l'analisi.": "The audio is too short to analyse.",
   "Cartella dei beat": "Beats folder", "Cambia cartella": "Change folder", "Apri nel Finder": "Open in Finder", "Apri in Esplora file": "Open in File Explorer",
   "Tutti i file audio che metti qui entrano in libreria e vengono analizzati da soli.": "Every audio file you put here joins the library and gets analysed on its own.",
@@ -468,11 +492,11 @@ const EN = {
   "Se YouTube smette di scaricare, di solito basta aggiornare il motore.": "If YouTube stops downloading, updating the engine usually fixes it.",
   "Guida": "Guide", "Rivedi la guida introduttiva": "Replay the intro tour", "Lingua": "Language", "Automatica": "Automatic",
   "Benvenuto in BeatGrab": "Welcome to BeatGrab",
-  "Ti mostro in 30 secondi come trasformare un link di YouTube in un beat pronto nella Playlist, con BPM e tonalità già sistemati.":
-    "In 30 seconds: how a YouTube link becomes a beat in your Playlist, with BPM and key already sorted.",
+  "Ti mostro in 30 secondi come trasformare un link (YouTube, SoundCloud, TikTok…) in un beat pronto nella Playlist, in WAV o MP3, con BPM e tonalità già sistemati.":
+    "In 30 seconds: how a link (YouTube, SoundCloud, TikTok…) becomes a WAV or MP3 beat in your Playlist, with BPM and key already sorted.",
   "Incolla il link": "Paste the link",
-  "Copia il link del beat da YouTube e premi Incolla. Se ne hai già uno negli appunti te lo propongo io; puoi anche trascinarlo dal browser dentro la finestra.":
-    "Copy the beat's link on YouTube and press Paste. If there's one on your clipboard already I'll offer it; you can also drag it from the browser into the window.",
+  "Copia il link del beat (YouTube, SoundCloud, TikTok, Instagram o un file audio) e premi Incolla. Se ne hai già uno negli appunti te lo propongo io; puoi anche trascinarlo dal browser dentro la finestra.":
+    "Copy the beat's link (YouTube, SoundCloud, TikTok, Instagram or an audio file) and press Paste. If there's one on your clipboard already I'll offer it; you can also drag it from the browser into the window.",
   "BPM, tonalità, Camelot": "BPM, key, Camelot",
   "Per ogni beat li prendo dal titolo e dalla descrizione, dal database online per le canzoni ufficiali, e li controllo analizzando l'audio. Le etichette sotto i numeri dicono da dove arrivano.":
     "For every beat I read them from the title and description, from an online database for official songs, and check them against the audio. The labels under the numbers say where they came from.",
@@ -513,6 +537,9 @@ const EN_PATTERNS = [
   [/^Conversione in (.*)…$/, (m) => `Converting to ${m[1]}…`],
   [/^Il motore si è chiuso in modo inatteso \(codice (-?\d+)\)(.*)$/, (m) => `The engine quit unexpectedly (code ${m[1]})${m[2] ? " " + trText(m[2].trim()) : ""}`],
   [/^YouTube ha bloccato il download\. Prova 'Aggiorna motore' nelle impostazioni\. (.*)$/s, (m) => `YouTube blocked the download. Try 'Update engine' in the settings. ${m[1]}`],
+  [/^Il sito ha bloccato il download\. Prova 'Aggiorna motore' nelle impostazioni\. (.*)$/s, (m) => `The site blocked the download. Try 'Update engine' in the settings. ${m[1]}`],
+  [/^Hai un link di (.+) negli appunti\.$/, (m) => `There's a ${m[1]} link on your clipboard.`],
+  [/^Apri su (.+)$/, (m) => `Open on ${m[1]}`],
   [/^(.+?) · (.+)$/, (m) => `${trText(m[1])} · ${m[2]}`],
 ];
 function trText(s) {
@@ -690,7 +717,7 @@ function renderDetail() {
         <div class="by">${esc(by)}</div>
         ${e.title !== beatName(e.title) ? `<div class="yt">${esc(e.title)}</div>` : ""}
         <div class="actions">
-          ${e.url ? `<button class="btn" data-act="youtube">Apri su YouTube</button>` : ""}
+          ${e.url ? `<button class="btn" data-act="youtube">${siteName(e.url) ? "Apri su " + esc(siteName(e.url)) : "Apri la pagina originale"}</button>` : ""}
           <button class="btn" data-act="reveal">${isWin() ? "Mostra nella cartella" : "Mostra nel Finder"}</button>
           <button class="btn quiet danger" data-act="remove">Rimuovi</button>
         </div>
@@ -1020,16 +1047,17 @@ function toast(text, kind = "ok") {
 /* ------------------------------------------------------------ link input */
 function setHint(html) { $("#hint").innerHTML = html; }
 function knownUrl(u) {
-  const id = (u.match(/(?:v=|youtu\.be\/|shorts\/)([\w-]{11})/) || [])[1];
-  if (!id) return false;
-  return (S.history || []).some((e) => (e.url || "").includes(id)) || (S.jobs || []).some((j) => (j.url || "").includes(id));
+  const id = isYouTube(u) && (u.match(/(?:v=|youtu\.be\/|shorts\/)([\w-]{11})/) || [])[1];
+  const norm = (x) => (x || "").trim().replace(/^https?:\/\/(www\.)?/i, "").replace(/[#?].*$/, "").replace(/\/+$/, "").toLowerCase();
+  const same = id ? (x) => (x || "").includes(id) : (x) => !!x && norm(x) === norm(u);
+  return (S.history || []).some((e) => same(e.url)) || (S.jobs || []).some((j) => same(j.url));
 }
 async function checkClipboard() {
   const t = await call("readClipboard");
   if (!t || t === lastClipboard) return;
   lastClipboard = t;
-  if (isYouTube(t) && t !== dismissedClip && !knownUrl(t) && !$("#url").value)
-    setHint(`<span>Hai un link di YouTube negli appunti.</span><a id="clipGo">Scaricalo</a><a class="mute" id="clipNo">Ignora</a>`);
+  if (isMediaLink(t) && t !== dismissedClip && !knownUrl(t) && !$("#url").value)
+    setHint(`<span>${esc(siteName(t) ? "Hai un link di " + siteName(t) + " negli appunti." : "Hai un link negli appunti.")}</span><a id="clipGo">Scaricalo</a><a class="mute" id="clipNo">Ignora</a>`);
 }
 async function submit(url) {
   url = (url || $("#url").value).trim();
@@ -1041,8 +1069,8 @@ async function submit(url) {
 
 /* ============================================================ wizard */
 const TOUR = [
-  { title: "Benvenuto in BeatGrab", text: "Ti mostro in 30 secondi come trasformare un link di YouTube in un beat pronto nella Playlist, con BPM e tonalità già sistemati." },
-  { target: "#linkForm", title: "Incolla il link", text: "Copia il link del beat da YouTube e premi Incolla. Se ne hai già uno negli appunti te lo propongo io; puoi anche trascinarlo dal browser dentro la finestra." },
+  { title: "Benvenuto in BeatGrab", text: "Ti mostro in 30 secondi come trasformare un link (YouTube, SoundCloud, TikTok…) in un beat pronto nella Playlist, in WAV o MP3, con BPM e tonalità già sistemati." },
+  { target: "#linkForm", title: "Incolla il link", text: "Copia il link del beat (YouTube, SoundCloud, TikTok, Instagram o un file audio) e premi Incolla. Se ne hai già uno negli appunti te lo propongo io; puoi anche trascinarlo dal browser dentro la finestra." },
   { target: "#stats", title: "BPM, tonalità, Camelot", text: "Per ogni beat li prendo dal titolo e dalla descrizione, dal database online per le canzoni ufficiali, e li controllo analizzando l'audio. Le etichette sotto i numeri dicono da dove arrivano." },
   { target: "#fix", title: "Se qualcosa non torna", text: "Un clic su un tempo alternativo, oppure Tap tempo: batti a tempo (anche col tasto T) mentre ascolti l'anteprima." },
   { target: "#tabs", title: "La tua libreria", text: "Tutto quello che scarichi o metti nella cartella dei beat finisce qui, già analizzato. Filtra per BPM, tonalità o chiavi compatibili per trovare il beat giusto." },
@@ -1100,7 +1128,7 @@ $("#paste").addEventListener("click", async () => {
   const t = await call("readClipboard");
   if (!t) return setHint(`<span class="err">Gli appunti sono vuoti.</span>`);
   $("#url").value = t;
-  if (isYouTube(t)) submit(t); else setHint(`<span class="err">Negli appunti non c'è un link di YouTube.</span>`);
+  if (isLink(t)) submit(t); else setHint(`<span class="err">Negli appunti non c'è un link.</span>`);
 });
 $("#openSettings").addEventListener("click", openSettings);
 $("#openFolder").addEventListener("click", () => call("revealFolder"));

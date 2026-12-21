@@ -482,10 +482,13 @@ String BeatGrabProcessor::addUrl (const String& rawUrl)
     auto url = rawUrl.trim();
     if (! (url.startsWithIgnoreCase ("http://") || url.startsWithIgnoreCase ("https://")))
     {
-        if (url.containsIgnoreCase ("youtu"))
+        // "soundcloud.com/x/y", "youtu.be/abc": a host with a dot and no spaces.
+        auto host = url.upToFirstOccurrenceOf ("/", false, false);
+        if (url.isNotEmpty() && ! url.containsAnyOf (" \t\r\n") && host.contains (".")
+              && ! host.startsWith (".") && ! host.endsWith ("."))
             url = "https://" + url;
         else
-            return String::fromUTF8 ("Incolla un link valido (es. https://youtube.com/watch?v=…)");
+            return String::fromUTF8 ("Incolla un link valido (es. https://soundcloud.com/… o https://youtube.com/watch?v=…)");
     }
 
     if (! setupInfo()["ok"])

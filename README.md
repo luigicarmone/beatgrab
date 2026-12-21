@@ -29,7 +29,7 @@ The plugin isn't signed by Apple or Microsoft, so the first time you open the in
 
 ### What it does
 
-- Downloads WAV or MP3 into your beats folder; the clipboard link is offered automatically, or drag the link into the window.
+- Downloads WAV or MP3 from almost any link: YouTube, SoundCloud, TikTok, Instagram, X, Vimeo, Bandcamp, direct audio files and [the other sites yt-dlp supports](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md). The clipboard link is offered automatically, or drag the link into the window. DRM services (Spotify, Apple Music…) can't be downloaded: the plugin says so and asks for a YouTube or SoundCloud link instead.
 - BPM, key and Camelot code, with where each value came from (title, description, online database, audio analysis) and a warning when they disagree.
 - "Not right?": alternative tempos (half, double, 2:3), relative key, tap tempo.
 - A library synced with the beats folder: any audio file you drop there gets analysed. Filter by BPM range, key, Camelot-compatible keys.
