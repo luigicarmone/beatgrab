@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.22)
 
 # The plugin compares this number with the latest GitHub release to offer updates.
 # Release builds pass the tag's version (see .github/workflows/release.yml).
-set(BEATGRAB_VERSION "1.1.2" CACHE STRING "Plugin version")
+set(BEATGRAB_VERSION "1.1.3" CACHE STRING "Plugin version")
 project(BeatGrab VERSION ${BEATGRAB_VERSION})
 
 set(CMAKE_CXX_STANDARD 17)

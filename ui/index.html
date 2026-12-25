@@ -239,7 +239,7 @@ select.f { appearance: none; -webkit-appearance: none; cursor: pointer; }
     <div class="logo"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill-rule="evenodd" d="M24 2A22 22 0 1 0 45.6 28.3 5.5 5.5 0 0 1 38.4 22.4 5.5 5.5 0 0 1 36.5 13 5.5 5.5 0 0 1 32 3.5 22 22 0 0 0 24 2zM24 17.5a6.5 6.5 0 1 1 0 13 6.5 6.5 0 0 1 0-13z"/></svg>beatgrab</div>
     <form class="link" id="linkForm" autocomplete="off">
       <span data-ic="link"></span>
-      <input id="url" type="text" spellcheck="false" aria-label="Link" placeholder="Incolla un link: YouTube, SoundCloud, TikTok…">
+      <input id="url" type="text" spellcheck="false" aria-label="Link" placeholder="Incolla un link: YouTube, SoundCloud, Spotify, TikTok…">
       <button type="button" class="icon tiny" id="paste" title="Incolla" aria-label="Incolla"><span data-ic="paste"></span></button>
     </form>
     <button type="submit" form="linkForm" class="btn dark" id="go" style="height:42px;border-radius:21px"><span data-ic="down"></span><span>Scarica</span></button>
@@ -315,6 +315,7 @@ const isYouTube = (s) => /^(https?:\/\/)?((www|m|music)\.)?(youtube\.com\/(watch
 const isLink = (s) => { s = (s || "").trim(); return !/\s/.test(s) && /^(https?:\/\/)?([\w-]+\.)+[a-z]{2,}(:\d+)?(\/\S*)?$/i.test(s); };
 const SITES = [
   [/(^|\.)(youtube\.com|youtu\.be)$/, "YouTube"], [/(^|\.)soundcloud\.com$|^on\.soundcloud\.com$/, "SoundCloud"],
+  [/(^|\.)spotify\.(com|link|app\.link)$/, "Spotify"],
   [/(^|\.)tiktok\.com$/, "TikTok"], [/(^|\.)instagram\.com$/, "Instagram"], [/(^|\.)(x|twitter)\.com$/, "X"],
   [/(^|\.)vimeo\.com$/, "Vimeo"], [/(^|\.)bandcamp\.com$/, "Bandcamp"], [/(^|\.)(facebook\.com|fb\.watch)$/, "Facebook"],
   [/(^|\.)mixcloud\.com$/, "Mixcloud"], [/(^|\.)audiomack\.com$/, "Audiomack"], [/(^|\.)twitch\.tv$/, "Twitch"],
@@ -398,7 +399,12 @@ const EN = {
   "Da questo link non riesco a scaricare audio: il sito non è supportato o la pagina non contiene audio.": "I can't get audio from this link: the site isn't supported or the page has no audio.",
   "In questo link non c'è audio da scaricare.": "There's no audio to download at this link.",
   "Questo contenuto richiede il login sul sito: non posso scaricarlo.": "This content needs you to sign in on the site, so I can't download it.",
-  "Spotify, Apple Music, Deezer, Tidal e Amazon Music sono protetti (DRM): incolla il link YouTube o SoundCloud dello stesso brano.": "Spotify, Apple Music, Deezer, Tidal and Amazon Music are DRM-protected: paste the YouTube or SoundCloud link of the same track.",
+  "Apple Music, Deezer, Tidal e Amazon Music sono protetti (DRM): incolla il link YouTube o SoundCloud dello stesso brano.": "Apple Music, Deezer, Tidal and Amazon Music are DRM-protected: paste the YouTube or SoundCloud link of the same track.",
+  "Cerco il brano su YouTube…": "Searching for the track on YouTube…",
+  "Link Spotify non valido: incolla il link di un brano.": "Invalid Spotify link: paste a track link.",
+  "Per ora posso scaricare solo singoli brani da Spotify: incolla il link di un brano.": "For now I can only download single Spotify tracks: paste a track link.",
+  "Non riesco a leggere il link Spotify: controlla il link e la connessione.": "I can't read the Spotify link: check the link and your connection.",
+  "Non ho trovato il brano su YouTube: controlla il link Spotify.": "I couldn't find the track on YouTube: check the Spotify link.",
   "Impossibile estrarre l'anteprima da questo link Splice": "Couldn't extract the preview from this Splice link",
   "Download anteprima Splice…": "Downloading Splice preview…",
   "Pack Splice non trovato: controlla il link.": "Splice pack not found: check the link.",
@@ -469,7 +475,7 @@ const EN = {
   "Dati del beat": "Beat data",
   "Da dove arrivano i valori": "Where the values come from",
   "Tonalità compatibili": "Compatible keys",
-  "Incolla un link: YouTube, SoundCloud, TikTok…": "Paste a link: YouTube, SoundCloud, TikTok…",
+  "Incolla un link: YouTube, SoundCloud, Spotify, TikTok…": "Paste a link: YouTube, SoundCloud, Spotify, TikTok…",
   "A tempo e in tono": "In time and in key",
   "Adatta la traccia al progetto, oppure porta il progetto al tempo della traccia.": "Fit the track to the project, or bring the project to the track's tempo.",
   "Si aggiorna da solo": "It updates itself",
@@ -494,6 +500,7 @@ const EN = {
   "Il contenuto non c'è più": "The content is gone",
   "Qui non trovo audio": "There's no audio here",
   "Splice non ha dato l'audio": "Splice didn't give the audio",
+  "Spotify non ha dato il brano": "Spotify didn't give the track",
   "Audio troppo corto": "Audio too short",
   "Download non riuscito": "Download failed",
   "Adatta la traccia": "Fit the track",
@@ -743,6 +750,7 @@ function errorInfo(j) {
   if (/non disponibile/.test(m)) return ["Il contenuto non c'è più", web, false];
   if (/non è supportato|non c'è audio|Playlist vuota/.test(m)) return ["Qui non trovo audio", web, false];
   if (/splice/i.test(m) || /splice\.com$/.test(h)) return ["Splice non ha dato l'audio", web, true];
+  if (/spotify/i.test(m) || /spotify\.(com|link|app\.link)$/.test(h)) return ["Spotify non ha dato il brano", web, true];
   if (/troppo corto/.test(m)) return ["Audio troppo corto", "", false];
   return ["Download non riuscito", `<button class="btn small" id="openLog">${ic("log", "s")}<span>Apri log</span></button>`, true];
 }
@@ -1419,7 +1427,7 @@ if (!hasJuce) {
     selectedId: h.includes("empty") ? "" : h.includes("song") ? "w" : h.includes("local") ? "e" : "a",
     jobs: h.includes("empty") || h.includes("quiet") ? [] : [{ id: "j1", url: "u", status: "running", stage: "downloading", label: "Download audio…", pct: 62, title: "[FREE] Travis Scott Type Beat \"NEON\"", text: { bpm: 142, bpm_source: "title" } },
       { id: "j4", url: "https://www.tiktok.com/@x/video/1", status: "error", errorCode: "tiktok_login", error: "TikTok da questa connessione mostra i video solo a chi ha fatto il login.", title: "TikTok" },
-      { id: "j5", url: "https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC", status: "error", error: "Spotify, Apple Music, Deezer, Tidal e Amazon Music sono protetti (DRM): incolla il link YouTube o SoundCloud dello stesso brano." },
+      { id: "j5", url: "https://music.apple.com/us/album/example/123456", status: "error", error: "Apple Music, Deezer, Tidal e Amazon Music sono protetti (DRM): incolla il link YouTube o SoundCloud dello stesso brano." },
       { id: "j6", url: "https://www.youtube.com/watch?v=N38jjmtztTE", status: "running", stage: "metadata" },
       { id: "j2", kind: "analyze", status: "running", label: "Analisi BPM e tonalità…", title: "Loop 04" }, { id: "j3", kind: "analyze", status: "queued", title: "Loop 05" }],
     history: h.includes("empty") ? [] : [

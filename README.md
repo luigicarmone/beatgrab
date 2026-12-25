@@ -41,7 +41,7 @@ It's off until you turn it on. On Windows this works with Firefox only.
 
 ### What it does
 
-- Downloads WAV or MP3 from almost any link: YouTube, SoundCloud, TikTok, Instagram, X, Vimeo, Bandcamp, direct audio files and [the other sites yt-dlp supports](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md). The clipboard link is offered automatically, or drag the link into the window. DRM services (Spotify, Apple Music…) can't be downloaded: the plugin says so and asks for a YouTube or SoundCloud link instead.
+- Downloads WAV or MP3 from almost any link: YouTube, SoundCloud, Spotify (single tracks are matched to the same song on YouTube), TikTok, Instagram, X, Vimeo, Bandcamp, direct audio files and [the other sites yt-dlp supports](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md). The clipboard link is offered automatically, or drag the link into the window. DRM services (Apple Music, Deezer, Tidal…) can't be downloaded directly: the plugin says so and asks for a YouTube or SoundCloud link instead.
 - BPM, key and Camelot code, with where each value came from (title, description, online database, audio analysis) and a warning when they disagree.
 - **Fit the track**: a copy at the project's tempo and key (Rubber Band time-stretch), saved in the `Adattati` subfolder; the original is untouched. The tempo is read from FL Studio, the key you pick. When the two tempos are far apart (90 and 140) you choose between half or double time, which alters the sound less, and the exact project tempo.
 - **Fit the project**: copies the beat's tempo to paste into FL Studio (right-click the tempo > *Type in value*, which takes a 0–1 position on the 10–522 BPM scale: 134 BPM is 0.2421875), since a plugin can't set the project tempo.
@@ -57,7 +57,7 @@ buy the license from the producer. The plugin shows the license lines it finds i
 
 ## Italiano
 
-**Incolli un link (YouTube, SoundCloud, TikTok…), ti ritrovi il beat in FL Studio con BPM e tonalità, già a tempo con il progetto.**
+**Incolli un link (YouTube, SoundCloud, Spotify, TikTok…), ti ritrovi il beat in FL Studio con BPM e tonalità, già a tempo con il progetto.**
 
 **Download:** [Mac](https://github.com/luigicarmone/beatgrab/releases/latest/download/BeatGrab-mac.zip) (Apple Silicon e Intel, VST3 + AU) ·
 [Windows](https://github.com/luigicarmone/beatgrab/releases/latest/download/BeatGrab-windows.zip) (64 bit, VST3)

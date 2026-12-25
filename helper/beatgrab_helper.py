@@ -471,11 +471,12 @@ class _Log:
 
 
 # Services whose audio is DRM-protected: yt-dlp can't fetch them, so say so
-# plainly instead of failing.
+# plainly instead of failing. Spotify links are handled separately: their public
+# metadata is matched to the same song on YouTube (see the Spotify section).
 _BLOCKED_HOSTS = [
-    (("open.spotify.com", "spotify.link", "music.apple.com", "deezer.com", "deezer.page.link",
+    (("music.apple.com", "deezer.com", "deezer.page.link",
       "tidal.com", "listen.tidal.com", "music.amazon."),
-     "Spotify, Apple Music, Deezer, Tidal e Amazon Music sono protetti (DRM): incolla il link YouTube o SoundCloud dello stesso brano."),
+     "Apple Music, Deezer, Tidal e Amazon Music sono protetti (DRM): incolla il link YouTube o SoundCloud dello stesso brano."),
 ]
 
 
@@ -699,6 +700,125 @@ def _resolve_splice(url):
                   "uploader": m.group(1).replace("-", " ").title(), "webpage_url": page_url}
 
 
+# ---------------------------------------------------------------- Spotify ---
+# Spotify's audio is DRM-protected, so it is never fetched. For a public track
+# link we read title/artist/cover from Spotify's embed page, then download the
+# same song from YouTube through yt-dlp, just like any other link.
+_SPOTIFY_URL = re.compile(r"^https?://(?:[\w-]+\.)*spotify\.(?:com|link|app\.link)(?:[/?#]|$)", re.I)
+_SPOTIFY_SHORT = re.compile(r"^https?://(?:[\w-]+\.)*spotify\.(?:link|app\.link)(?:[/?#]|$)", re.I)
+_SPOTIFY_PATH = re.compile(r"^/(?:intl-[a-z]{2}(?:-[a-z]{2})?/)?(track|album|playlist|artist|episode)/([A-Za-z0-9]+)", re.I)
+_SPOTIFY_UA = ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
+               "(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36")
+
+
+def is_spotify_url(url: str) -> bool:
+    u = (url or "").strip()
+    if not re.match(r"^https?://", u, re.I):
+        u = "https://" + u
+    return bool(_SPOTIFY_URL.match(u))
+
+
+def _spotify_canonical(url):
+    """Follow spotify.link / spotify.app.link redirects and return (kind, id, canonical URL)."""
+    import requests
+    from urllib.parse import urljoin, urlparse
+
+    current = (url or "").strip()
+    if not re.match(r"^https?://", current, re.I):
+        current = "https://" + current
+    for _ in range(6):
+        if not _SPOTIFY_SHORT.match(current):
+            break
+        try:
+            r = requests.get(current, headers={"User-Agent": _SPOTIFY_UA}, allow_redirects=False, timeout=15)
+        except Exception:  # noqa: BLE001
+            raise RuntimeError("Non riesco a raggiungere il sito: controlla il link e la connessione.")
+        loc = r.headers.get("Location")
+        if r.status_code in (301, 302, 303, 307, 308) and loc:
+            current = urljoin(current, loc)
+        else:
+            break
+
+    parsed = urlparse(current)
+    host = (parsed.hostname or "").lower()
+    if host != "spotify.com" and not host.endswith(".spotify.com"):
+        raise RuntimeError("Link Spotify non valido: incolla il link di un brano.")
+    m = _SPOTIFY_PATH.match(parsed.path or "")
+    if not m:
+        raise RuntimeError("Link Spotify non valido: incolla il link di un brano.")
+    kind, item_id = m.group(1).lower(), m.group(2)
+    if kind != "track":
+        raise RuntimeError("Per ora posso scaricare solo singoli brani da Spotify: incolla il link di un brano.")
+    return kind, item_id, f"https://open.spotify.com/{kind}/{item_id}"
+
+
+def _spotify_meta(url):
+    """Public metadata for a Spotify track, without using Spotify's audio stream."""
+    import requests
+
+    kind, item_id, canonical = _spotify_canonical(url)
+    name = artist = thumb = None
+    try:
+        r = requests.get(f"https://open.spotify.com/embed/{kind}/{item_id}",
+                         headers={"User-Agent": _SPOTIFY_UA, "Accept-Language": "en"},
+                         timeout=15)
+        if r.status_code == 200:
+            m = re.search(r'<script[^>]+id=["\']__NEXT_DATA__["\'][^>]*>(.*?)</script>', r.text, re.S)
+            if m:
+                data = json.loads(m.group(1))
+                state = (((data.get("props") or {}).get("pageProps") or {}).get("state") or {})
+                entity = (state.get("data") or {}).get("entity") or {}
+                if isinstance(entity, dict):
+                    name = entity.get("name") or entity.get("title")
+                    artists = entity.get("artists") or []
+                    if isinstance(artists, list):
+                        artist = ", ".join(a.get("name") for a in artists
+                                           if isinstance(a, dict) and a.get("name")) or None
+                    imgs = ((entity.get("visualIdentity") or {}).get("image") or [])
+                    if isinstance(imgs, list):
+                        best = max((i for i in imgs if isinstance(i, dict) and i.get("url")),
+                                   key=lambda i: (i.get("maxWidth") or 0) * (i.get("maxHeight") or 0), default=None)
+                        if best:
+                            thumb = best.get("url")
+            if not name:
+                t = re.search(r"<title[^>]*>(.*?)</title>", r.text, re.S | re.I)
+                if t:
+                    import html as _html
+                    title = _html.unescape(t.group(1)).strip()
+                    mm = re.match(r"(.+?)\s+-\s+(.+?)\s*\|\s*Spotify$", title)
+                    if mm:
+                        name, artist = mm.group(1).strip(), mm.group(2).strip()
+                    else:
+                        name = re.sub(r"\s*\|\s*Spotify$", "", title).strip() or None
+    except Exception as e:  # noqa: BLE001
+        print("[spotify] embed metadata failed:", e, file=sys.stderr)
+
+    if not name:
+        try:
+            r = requests.get("https://open.spotify.com/oembed", params={"url": canonical},
+                             headers={"User-Agent": _SPOTIFY_UA}, timeout=15)
+            if r.status_code == 200:
+                d = r.json()
+                name = d.get("title")
+                thumb = thumb or d.get("thumbnail_url")
+                artist = artist or d.get("author_name")
+        except Exception as e:  # noqa: BLE001
+            print("[spotify] oembed failed:", e, file=sys.stderr)
+
+    if not name:
+        raise RuntimeError("Non riesco a leggere il link Spotify: controlla il link e la connessione.")
+    name = re.sub(r"\s+", " ", str(name)).strip()
+    artist = re.sub(r"\s+", " ", str(artist)).strip() if artist else ""
+    return {
+        "url": canonical,
+        "name": name,
+        "artist": artist,
+        "title": f"{artist} - {name}" if artist else name,
+        "query": f"{artist} {name}" if artist else name,
+        "thumbnail": thumb,
+    }
+
+
 class HelperError(RuntimeError):
     """An error the interface can offer a specific way out of (see `code`)."""
 
@@ -842,16 +962,32 @@ def cmd_download(url, out_dir, fmt, tiktok_browser=None):
             opts["cookiesfrombrowser"] = (tiktok_browser,)
 
         stage("metadata", "Lettura informazioni dal link…")
+        spotify = _spotify_meta(url) if is_spotify_url(url) else None
+        fetch_url = "ytsearch1:" + spotify["query"] if spotify else url
+        if spotify:
+            stage("searching", "Cerco il brano su YouTube…")
         try:
             with yt_dlp.YoutubeDL(opts) as ydl:
-                info = ydl.extract_info(url, download=False)
+                info = ydl.extract_info(fetch_url, download=False)
                 if info.get("_type") == "playlist":
                     entries = [e for e in (info.get("entries") or []) if e]
                     if not entries:
+                        if spotify:
+                            raise RuntimeError("Non ho trovato il brano su YouTube: controlla il link Spotify.")
                         raise RuntimeError("Playlist vuota.")
                     info = entries[0]
                 if overrides:
                     info.update({k: v for k, v in overrides.items() if v})
+                if spotify:
+                    info.update({
+                        "title": spotify["title"],
+                        "uploader": spotify["artist"] or info.get("uploader"),
+                        "channel": spotify["artist"] or info.get("channel"),
+                        "thumbnail": spotify["thumbnail"] or info.get("thumbnail"),
+                        "webpage_url": spotify["url"],
+                        "artist": spotify["artist"],
+                        "track": spotify["name"],
+                    })
                 title = info.get("title") or "beat"
                 description = info.get("description") or ""
                 if re.search(r"<(a|br|p|div)\b", description, re.I):  # SoundCloud & co. send HTML
@@ -883,7 +1019,7 @@ def cmd_download(url, out_dir, fmt, tiktok_browser=None):
                     raise HelperError("TikTok chiede ancora il login: entra in TikTok dal browser scelto, poi riprova.",
                                       "tiktok_login")
                 raise HelperError("TikTok da questa connessione mostra i video solo a chi ha fatto il login.", "tiktok_login")
-            raise RuntimeError(_friendly_error(msg, url))
+            raise RuntimeError(_friendly_error(msg, fetch_url))
 
         files = [f for f in os.listdir(tmp) if f.lower().endswith("." + fmt)]
         if not files:
@@ -912,7 +1048,7 @@ def cmd_download(url, out_dir, fmt, tiktok_browser=None):
 
 def _friendly_error(msg, url=""):
     low = msg.lower()
-    youtube = bool(re.search(r"(youtube\.com|youtu\.be)", url, re.I))
+    youtube = bool(re.search(r"(youtube\.com|youtu\.be)", url, re.I)) or url.startswith("ytsearch")
     if "failed to resolve" in low or "name or service not known" in low or "getaddrinfo" in low or "timed out" in low:
         return "Non riesco a raggiungere il sito: controlla il link e la connessione."
     if "private" in low:
