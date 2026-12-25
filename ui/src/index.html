@@ -113,8 +113,8 @@ canvas.wave { flex: 1; min-width: 0; height: 38px; display: block; cursor: point
 .mrow .l, .mrow .n { font-size: 13px; color: var(--grey); }
 .mrow .n { font-size: 12px; line-height: 1.2; }
 .mrow b { font-size: 16px; }
-body:has(.mrow.half) { --more: 56px; }
-@container (max-height: 470px) { body:has(.mrow.half) .disc { display: none; } }   /* smallest window: the button comes first */
+body:has(.mrow.half), body:has(.how) { --more: 56px; }
+@container (max-height: 470px) { body:has(.mrow.half) .disc, body:has(.how) .disc { display: none; } }   /* smallest window: the button comes first */
 .mrow.half { grid-template-columns: 58px minmax(0, 1fr); margin: 4px 0; }
 .f { height: 28px; border: 0; border-radius: 8px; background: var(--light); padding: 0 8px; font-weight: 600; outline-offset: 0; width: 100%; user-select: text; -webkit-user-select: text; }
 select.f { appearance: none; -webkit-appearance: none; cursor: pointer; }
@@ -514,7 +514,7 @@ const EN = {
   "il tempo del beat": "the beat's tempo",
   "scrivi in questa": "write in this one",
   "Il progetto è già a questo tempo.": "The project is already at this tempo.",
-  "Poi in FL Studio: clic destro sul tempo, “Type in value”, incolla.": "Then in FL Studio: right-click the tempo, “Type in value”, paste.",
+  "Copia il tempo per FL Studio": "Copy the tempo for FL Studio",
   "Per adattare le tracce serve il motore aggiornato.": "Fitting tracks needs the updated engine.",
   "BPM o tonalità non validi.": "Invalid BPM or key.",
   "vuoto": "empty",
@@ -533,6 +533,7 @@ const EN_PATTERNS = [
   [/^([+-]?\d+)% di velocità$/, (m) => `${m[1]}% speed`],
   [/^([\d.]+), (metà tempo|tempo doppio)$/, (m) => `${m[1]}, ${m[2] === "metà tempo" ? "half time" : "double time"}`],
   [/^Porta a (.+)$/, (m) => `Take it to ${m[1]}`],
+  [/^Clic destro sul tempo, “Type in value”, incolla\. Per FL Studio (.+) BPM si scrive (.+)\.$/, (m) => `Right-click the tempo, “Type in value”, paste. In FL Studio ${m[1]} BPM is written ${m[2]}.`],
   [/^Copia (.+)$/, (m) => `Copy ${m[1]}`],
   [/^(\d+) beat$/, (m) => `${m[1]} beat${m[1] === "1" ? "" : "s"}`],
   [/^(.+) ha bloccato il download$/, (m) => `${m[1] === "Il sito" ? "The site" : m[1]} blocked the download`],
@@ -841,6 +842,9 @@ function setupHtml() {
 
 /* ------------------------------------------------------------ match */
 const projectBpm = () => typedBpm || num(S.hostBpm) || null;
+// FL Studio's "Type in value" takes a 0–1 position on its 10–522 BPM scale, not BPM: 134 is 0.2421875.
+const flTempo = (bpm) => String(+((Math.min(522, Math.max(10, bpm)) - 10) / 512).toFixed(10));
+
 function matchPlan(e) {
   const from = num(e.bpm), to = projectBpm(), k = e.key && e.key.pc !== undefined ? e.key : null, pk = keyFromName(S.projectKey);
   let rate = from && to ? to / from : 1, semis = 0;
@@ -885,8 +889,8 @@ function renderMatch() {
     const same = host && Math.abs(host - p.from) < .05;
     body = `<div class="mrow"><span class="l">Tempo</span><span>${host ? esc(fmtBpm(Math.round(host * 10) / 10)) : "–"}</span>${ic("to", "s")}<b>${esc(fmtBpm(e.bpm) || "–")}</b><span class="n">il tempo del beat</span></div>
       <div class="mrow"><span class="l">Tonalità</span><span></span><span></span><b>${esc((e.key || {}).key || "–")}</b><span class="n">scrivi in questa</span></div>
-      ${same ? `<p>Il progetto è già a questo tempo.</p>` : `<div class="go"><button class="btn dark" data-copy="${esc(fmtBpm(e.bpm))}">${ic("copy")}<span>${esc("Copia " + fmtBpm(e.bpm))}</span></button></div>
-      <p>Poi in FL Studio: clic destro sul tempo, “Type in value”, incolla.</p>`}`;
+      ${same ? `<p>Il progetto è già a questo tempo.</p>` : `<div class="go"><button class="btn dark" data-copy="${p.from ? flTempo(p.from) : ""}" ${p.from ? "" : "disabled"}>${ic("copy")}<span>${esc("Copia il tempo per FL Studio")}</span></button></div>
+      <p class="how">${p.from ? esc(`Clic destro sul tempo, “Type in value”, incolla. Per FL Studio ${fmtBpm(e.bpm)} BPM si scrive ${flTempo(p.from)}.`) : ""}</p>`}`;
   }
   put("#match", `<div class="match" id="matchBox">${tabs}${body}</div>`);
 }
