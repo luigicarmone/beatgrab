@@ -5,3 +5,4 @@ __pycache__/
 build-universal/
 dist/
 .DS_Store
+helper/update.json
