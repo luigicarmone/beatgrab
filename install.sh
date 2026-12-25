@@ -24,7 +24,7 @@ say "Motore Python in $APP"
 mkdir -p "$APP"
 [ -x "$APP/venv/bin/python" ] || "$PY" -m venv "$APP/venv"
 "$APP/venv/bin/pip" install -q -U pip
-"$APP/venv/bin/pip" install -q -U "yt-dlp[default]" librosa numpy soundfile
+"$APP/venv/bin/pip" install -q -U "yt-dlp[default,curl-cffi]" librosa numpy soundfile pedalboard
 cp helper/beatgrab_helper.py "$APP/beatgrab_helper.py"
 "$APP/venv/bin/python" -I "$APP/beatgrab_helper.py" check
 

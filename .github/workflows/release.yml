@@ -19,7 +19,10 @@ jobs:
       - name: JUCE
         run: git clone --depth 1 --branch 8.0.10 https://github.com/juce-framework/JUCE.git JUCE
       - name: Package (universal, ad-hoc signed)
-        run: ./make_dist.sh
+        run: |
+          # The tag is the version the updater compares against.
+          case "$GITHUB_REF" in refs/tags/v*) export BEATGRAB_VERSION="${GITHUB_REF#refs/tags/v}";; esac
+          ./make_dist.sh
       - name: Smoke test the installer
         run: |
           mkdir -p "$RUNNER_TEMP/t" && cd "$RUNNER_TEMP/t"
@@ -27,6 +30,7 @@ jobs:
           BEATGRAB_NOPAUSE=1 bash "BeatGrab/Install BeatGrab.command"
           test -d "$HOME/Library/Audio/Plug-Ins/VST3/BeatGrab.vst3"
           test -d "$HOME/Library/Audio/Plug-Ins/Components/BeatGrab.component"
+          python3 "$GITHUB_WORKSPACE/tools/test_updater.py" BeatGrab
       - uses: actions/upload-artifact@v5
         with:
           name: mac
@@ -50,7 +54,8 @@ jobs:
         run: |
           python tools/build_ui.py
           $wvroot = Join-Path $env:USERPROFILE "AppData\Local\PackageManagement\NuGet\Packages"
-          cmake -B build -A x64 "-DJUCE_WEBVIEW2_PACKAGE_LOCATION=$($wvroot -replace '\\','/')"
+          $ver = if ($env:GITHUB_REF -match '^refs/tags/v(.+)$') { @("-DBEATGRAB_VERSION=$($Matches[1])") } else { @() }
+          cmake -B build -A x64 @ver "-DJUCE_WEBVIEW2_PACKAGE_LOCATION=$($wvroot -replace '\\','/')"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           cmake --build build --config Release --target BeatGrab_VST3
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -71,6 +76,8 @@ jobs:
           powershell -NoProfile -ExecutionPolicy Bypass -File "$t\BeatGrab\install.ps1" -NoPause
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           if (-not (Test-Path "$env:CommonProgramFiles\VST3\BeatGrab.vst3")) { throw "VST3 not installed" }
+          python tools\test_updater.py "$t\BeatGrab"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@v5
         with:
           name: windows

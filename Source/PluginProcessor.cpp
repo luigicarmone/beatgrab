@@ -12,6 +12,8 @@ namespace
         if (auto* o = obj.getDynamicObject())
             o->setProperty (key, value);
     }
+
+    const char* const matchedFolder = "Adattati";   // inside the beats folder, never scanned
 }
 
 //==============================================================================
@@ -50,10 +52,18 @@ BeatGrabProcessor::BeatGrabProcessor()
     loadSettings();
     reloadHistory();
 
+    if (settings["lastVersion"].toString() != JucePlugin_VersionString)
+    {
+        justUpdated = settings["onboarded"];   // not on a first install
+        set (settings, "lastVersion", JucePlugin_VersionString);
+        saveSettings();
+    }
+
     if (! history.isEmpty())
         selectedId = history.getReference (0)["id"].toString();
 
     runCheck();
+    checkForUpdate (false);
     loadIgnored();
     syncFolder();
     startTimer (15000);
@@ -65,6 +75,8 @@ BeatGrabProcessor::~BeatGrabProcessor()
     onUiEvent = nullptr;
     currentTask.reset();
     utilityTask.reset();
+    updateTask.reset();
+    matchTask.reset();
     transport.setSource (nullptr);
     readerSource.reset();
     readAheadThread.stopThread (2000);
@@ -91,6 +103,10 @@ void BeatGrabProcessor::processBlock (AudioBuffer<float>& buffer, MidiBuffer&)
 {
     ScopedNoDenormals noDenormals;
     buffer.clear();
+    if (auto* head = getPlayHead())
+        if (auto pos = head->getPosition())
+            if (auto bpm = pos->getBpm())
+                hostBpm.store (*bpm);
     AudioSourceChannelInfo info (&buffer, 0, buffer.getNumSamples());
     transport.getNextAudioBlock (info);
 }
@@ -105,6 +121,7 @@ void BeatGrabProcessor::getStateInformation (MemoryBlock& dest)
     // The project remembers which beat it was built on.
     auto obj = makeObject();
     set (obj, "selectedId", selectedId);
+    set (obj, "projectKey", projectKey);
     if (auto entry = getSelectedEntry(); entry.isObject())
     {
         set (obj, "title", entry["title"]);
@@ -121,12 +138,11 @@ void BeatGrabProcessor::setStateInformation (const void* data, int size)
     if (! obj.isObject())
         return;
 
+    projectKey = obj["projectKey"].toString();
     auto id = obj["selectedId"].toString();
     if (findEntry (id).isObject())
-    {
         selectedId = id;
-        notifyState();
-    }
+    notifyState();
 }
 
 //==============================================================================
@@ -179,6 +195,13 @@ void BeatGrabProcessor::setSettings (const var& s)
         auto l = s["lang"].toString();
         if (l == "auto" || l == "it" || l == "en")
             set (settings, "lang", l);
+    }
+
+    if (s.hasProperty ("tiktokBrowser"))
+    {
+        auto b = s["tiktokBrowser"].toString();
+        if (b.isEmpty() || StringArray { "chrome", "firefox", "brave", "edge" }.contains (b))
+            set (settings, "tiktokBrowser", b);
     }
 
     if (s.hasProperty ("format"))
@@ -239,6 +262,7 @@ void BeatGrabProcessor::removeEntry (const String& entryId, bool deleteFile)
             previewStop();
 
         File f (history.getReference (i)["file"].toString());
+        dropMatch (history.getReference (i), deleteFile);
         if (deleteFile && f.existsAsFile())
             f.moveToTrash();
         else
@@ -273,6 +297,8 @@ void BeatGrabProcessor::updateEntry (const String& entryId, const var& changes)
             set (e, "key", changes["key"]);
             set (e, "keyUser", true);
         }
+        if (changes.hasProperty ("bpm") || changes.hasProperty ("key") || changes.hasProperty ("reset"))
+            dropMatch (e, false);   // it was made from the old values
         if (changes.hasProperty ("reset"))
         {
             // back to what the video / analysis said
@@ -301,6 +327,7 @@ void BeatGrabProcessor::clearLibrary (bool deleteFiles)
     for (auto& e : history)
     {
         File f (e["file"].toString());
+        dropMatch (e, deleteFiles);
         if (deleteFiles && f.existsAsFile())
             trashed += f.moveToTrash() ? 1 : 0;
         else
@@ -364,6 +391,8 @@ void BeatGrabProcessor::syncFolder()
     {
         const auto f = entry.getFile();
         const auto path = f.getFullPathName();
+        if (f.isAChildOf (dir.getChildFile (matchedFolder)))
+            continue;
         if (known.contains (path) || ignoredFiles.contains (path) || f.getFileName().startsWithChar ('.'))
             continue;
         if ((now - f.getLastModificationTime()).inSeconds() < 5)   // still being copied
@@ -412,7 +441,7 @@ var BeatGrabProcessor::setupInfo() const
 
 void BeatGrabProcessor::runCheck()
 {
-    if (! getPythonExe().existsAsFile() || ! getHelperScript().existsAsFile() || engineBusy)
+    if (! setupInfo()["ok"] || engineBusy)
         return;
 
     engineBusy = true;
@@ -435,7 +464,7 @@ void BeatGrabProcessor::runCheck()
 
 void BeatGrabProcessor::updateEngine()
 {
-    if (engineBusy || ! getPythonExe().existsAsFile())
+    if (engineBusy || updateInstalling || ! getPythonExe().existsAsFile())
         return;
 
     engineBusy = true;
@@ -474,6 +503,119 @@ void BeatGrabProcessor::updateEngine()
             notifyState();
         });
     utilityTask->start();
+}
+
+//==============================================================================
+void BeatGrabProcessor::timerCallback()
+{
+    syncFolder();
+    if (Time::getMillisecondCounter() - lastUpdateCheck > 6u * 3600u * 1000u)
+        checkForUpdate (false);
+}
+
+void BeatGrabProcessor::checkForUpdate (bool force)
+{
+    if (updateChecking || updateInstalling || ! setupInfo()["ok"])
+        return;
+
+    lastUpdateCheck = Time::getMillisecondCounter();
+    updateChecking = true;
+    updateError = {};
+
+    StringArray args { "app-check", "--current", JucePlugin_VersionString };
+    if (force)
+        args.add ("--force");
+
+    updateTask = std::make_unique<HelperTask> (
+        helperArgs (args),
+        [this, force] (const var& ev)
+        {
+            const auto type = ev["type"].toString();
+            if (type == "app")
+                updateInfo = ev;
+            else if (type == "error" && force)   // a silent check that fails (offline) stays silent
+                updateError = String::fromUTF8 ("Non riesco a controllare gli aggiornamenti: verifica la connessione.");
+        },
+        [this] (int, bool)
+        {
+            updateChecking = false;
+            notifyState();
+        });
+    updateTask->start();
+    if (force)
+        notifyState();
+}
+
+void BeatGrabProcessor::installUpdate()
+{
+    if (updateInstalling || updateChecking || ! setupInfo()["ok"])
+        return;
+
+    if (currentTask != nullptr || matchTask != nullptr || engineBusy)   // the update replaces packages those are using
+    {
+        updateError = String::fromUTF8 ("Aspetta la fine dei download in corso, poi aggiorna.");
+        notifyState();
+        return;
+    }
+
+    updateInstalling = true;
+    updateError = {};
+    updateLabel = {};
+    updatePct = -1;
+
+    updateTask = std::make_unique<HelperTask> (
+        helperArgs ({ "app-update", "--current", JucePlugin_VersionString }),
+        [this] (const var& ev)
+        {
+            const auto type = ev["type"].toString();
+            if (type == "stage")         { updateLabel = ev["label"].toString(); updatePct = -1; }
+            else if (type == "progress")   updatePct = (int) ev["pct"];
+            else if (type == "app")        updateInfo = ev;
+            else if (type == "error")      updateError = ev["message"].toString();
+            emit ("update", updateState());
+        },
+        [this] (int code, bool)
+        {
+            updateInstalling = false;
+            if (code != 0 && updateError.isEmpty())
+                updateError = String::fromUTF8 ("Aggiornamento interrotto: riprova.");
+            startNextJob();   // links added meanwhile
+            runCheck();
+            notifyState();
+        });
+    updateTask->start();
+    notifyState();
+}
+
+void BeatGrabProcessor::dismissUpdateNotice()
+{
+    if (updateInfo["available"])
+    {
+        set (settings, "updateDismissed", updateInfo["version"]);
+        saveSettings();
+        updateError = {};
+    }
+    justUpdated = false;
+    notifyState();
+}
+
+var BeatGrabProcessor::updateState() const
+{
+    auto obj = makeObject();
+    set (obj, "current", JucePlugin_VersionString);
+    set (obj, "version", updateInfo["version"]);
+    set (obj, "page", updateInfo["page"]);
+    set (obj, "notes", updateInfo["notes"]);
+    set (obj, "available", (bool) updateInfo["available"]);
+    set (obj, "restart", (bool) updateInfo["restart"]);
+    set (obj, "dismissed", settings["updateDismissed"]);
+    set (obj, "justUpdated", justUpdated);
+    set (obj, "checking", updateChecking);
+    set (obj, "installing", updateInstalling);
+    set (obj, "label", updateLabel);
+    set (obj, "pct", updatePct);
+    set (obj, "error", updateError);
+    return obj;
 }
 
 //==============================================================================
@@ -522,7 +664,7 @@ DynamicObject* BeatGrabProcessor::findJob (const String& jobId)
 
 void BeatGrabProcessor::startNextJob()
 {
-    if (currentTask != nullptr)
+    if (currentTask != nullptr || updateInstalling)
         return;
 
     var* next = nullptr;
@@ -544,11 +686,18 @@ void BeatGrabProcessor::startNextJob()
         outDir.createDirectory();
 
         const bool analyze = j["kind"].toString() == "analyze";
+        StringArray args { "analyze", "--file", j["file"].toString() };
+        if (! analyze)
+        {
+            args = { "download", "--url", j["url"].toString(),
+                     "--out", outDir.getFullPathName(),
+                     "--format", j["format"].toString() };
+            if (auto browser = settings["tiktokBrowser"].toString(); browser.isNotEmpty())
+                args.addArray ({ "--tiktok-browser", browser });
+        }
+
         currentTask = std::make_unique<HelperTask> (
-            analyze ? helperArgs ({ "analyze", "--file", j["file"].toString() })
-                    : helperArgs ({ "download", "--url", j["url"].toString(),
-                                    "--out", outDir.getFullPathName(),
-                                    "--format", j["format"].toString() }),
+            helperArgs (args),
             [this, jobId] (const var& ev) { handleJobEvent (jobId, ev); },
             [this, jobId] (int code, bool cancelled) { handleJobDone (jobId, code, cancelled); });
         currentTask->start();
@@ -626,6 +775,7 @@ void BeatGrabProcessor::handleJobEvent (const String& jobId, const var& ev)
     {
         job->setProperty ("status", "error");
         job->setProperty ("error", ev["message"]);
+        job->setProperty ("errorCode", ev["code"]);
         notifyState();
     }
 }
@@ -677,12 +827,107 @@ void BeatGrabProcessor::dismissJob (const String& jobId)
 }
 
 //==============================================================================
+File BeatGrabProcessor::activeFile (const var& entry)
+{
+    auto m = entry["match"];
+    if (m.isObject() && (bool) m["on"])
+        if (File f (m["file"].toString()); f.existsAsFile())
+            return f;
+    return File (entry["file"].toString());
+}
+
+void BeatGrabProcessor::dropMatch (const var& entry, bool deleteFile)
+{
+    auto m = entry["match"];
+    if (! m.isObject())
+        return;
+    if (previewId == entry["id"].toString())
+        previewStop();
+    // The copy may be in use in a project, so it is only trashed when asked to delete files.
+    if (File f (m["file"].toString()); deleteFile && f.existsAsFile())
+        f.moveToTrash();
+    entry.getDynamicObject()->removeProperty ("match");
+}
+
+void BeatGrabProcessor::matchEntry (const String& entryId, double bpm, int semitones, const var& key)
+{
+    auto entry = findEntry (entryId);
+    const double from = entry["bpm"];
+    if (matchTask != nullptr || updateInstalling || engineBusy || ! entry.isObject() || from <= 0.0 || bpm <= 0.0)
+        return;
+
+    matchId = entryId;
+    matchError = matchErrorCode = {};
+    const auto source = entry["file"].toString();
+
+    matchTask = std::make_unique<HelperTask> (
+        helperArgs ({ "match", "--file", source,
+                      "--out", getSettingsOutputDir().getChildFile (matchedFolder).getFullPathName(),
+                      "--from-bpm", String (from), "--to-bpm", String (bpm),
+                      "--semitones=" + String (semitones), "--key", key["key"].toString() }),
+        [this, entryId, from, bpm, semitones, key] (const var& ev)
+        {
+            const auto type = ev["type"].toString();
+            if (type == "error")
+            {
+                matchError = ev["message"].toString();
+                matchErrorCode = ev["code"].toString();
+            }
+            else if (type == "matched")
+            {
+                reloadHistory();
+                auto e = findEntry (entryId);
+                if (! e.isObject() || std::abs ((double) e["bpm"] - from) > 0.01)   // removed or corrected meanwhile
+                    return;
+                auto m = makeObject();
+                set (m, "file", ev["file"]);
+                set (m, "bpm", ev["bpm"]);
+                set (m, "target", bpm);
+                set (m, "semitones", semitones);
+                set (m, "key", key);
+                set (m, "on", false);
+                set (e, "match", m);
+                saveHistory();
+                setMatchOn (entryId, true);
+            }
+        },
+        [this] (int code, bool)
+        {
+            if (code != 0 && matchError.isEmpty())   // argparse: an older helper doesn't know this command
+                matchError = code == 2 ? String::fromUTF8 ("Il motore installato è di una versione precedente: reinstalla BeatGrab.")
+                                       : String::fromUTF8 ("Non sono riuscito ad adattare la traccia: riprova.");
+            auto* finished = matchTask.release();   // we're inside its callback
+            MessageManager::callAsync ([finished] { delete finished; });
+            notifyState();
+        });
+    matchTask->start();
+    notifyState();
+}
+
+void BeatGrabProcessor::setMatchOn (const String& entryId, bool on)
+{
+    auto entry = findEntry (entryId);
+    if (! entry["match"].isObject())
+        return;
+
+    // Switching while it plays keeps the same spot in the music.
+    const bool live = previewId == entryId && transport.isPlaying();
+    const double fraction = live && previewLength > 0 ? transport.getCurrentPosition() / previewLength : 0.0;
+
+    set (entry["match"], "on", on);
+    saveHistory();
+    if (live)
+        previewSeek (entryId, fraction);
+    notifyState();
+}
+
+//==============================================================================
 void BeatGrabProcessor::previewToggle (const String& entryId)
 {
-    if (previewId != entryId || readerSource == nullptr)
+    const auto wanted = activeFile (findEntry (entryId));
+    if (previewId != entryId || readerSource == nullptr || previewFile != wanted)
     {
-        auto entry = findEntry (entryId);
-        File f (entry["file"].toString());
+        const auto f = wanted;
         transport.stop();
         transport.setSource (nullptr);
         readerSource.reset();
@@ -697,6 +942,7 @@ void BeatGrabProcessor::previewToggle (const String& entryId)
             transport.setSource (readerSource.get(), 32768, &readAheadThread, sr, 2);
             transport.setGain (0.85f);
             previewId = entryId;
+            previewFile = f;
             transport.start();
         }
         else
@@ -722,7 +968,7 @@ void BeatGrabProcessor::previewToggle (const String& entryId)
 
 void BeatGrabProcessor::previewSeek (const String& entryId, double fraction)
 {
-    if (previewId != entryId)
+    if (previewId != entryId || previewFile != activeFile (findEntry (entryId)))
         previewToggle (entryId);
     if (previewId == entryId)
     {
@@ -758,11 +1004,20 @@ var BeatGrabProcessor::getUiState()
     set (obj, "engine", engineInfo.isObject() ? engineInfo.clone() : var());
     set (obj, "engineBusy", engineBusy);
     set (obj, "engineMessage", engineMessage);
+    set (obj, "update", updateState());
     set (obj, "jobs", var (jobs));
     for (auto& e : history)
         set (e, "missing", ! File (e["file"].toString()).existsAsFile());
     set (obj, "history", var (history));
     set (obj, "selectedId", selectedId);
+    set (obj, "hostBpm", hostBpm.load());
+    set (obj, "projectKey", projectKey);
+    auto match = makeObject();
+    set (match, "id", matchId);
+    set (match, "running", matchTask != nullptr);
+    set (match, "error", matchError);
+    set (match, "code", matchErrorCode);
+    set (obj, "match", match);
     set (obj, "preview", getPreviewState());
     set (obj, "wrapper", String (getWrapperTypeDescription (wrapperType)));
     set (obj, "lang", isItalian() ? "it" : "en");

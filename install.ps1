@@ -39,7 +39,7 @@ New-Item -ItemType Directory -Force $App | Out-Null
 $venvPy = Join-Path $App "venv\Scripts\python.exe"
 if (-not (Test-Path $venvPy)) { & $py -m venv (Join-Path $App "venv") }
 & $venvPy -m pip install -q -U pip
-& $venvPy -m pip install -q -U "yt-dlp[default]" librosa numpy soundfile
+& $venvPy -m pip install -q -U "yt-dlp[default,curl-cffi]" librosa numpy soundfile pedalboard
 Copy-Item "helper\beatgrab_helper.py" (Join-Path $App "beatgrab_helper.py") -Force
 & $venvPy -I (Join-Path $App "beatgrab_helper.py") check
 

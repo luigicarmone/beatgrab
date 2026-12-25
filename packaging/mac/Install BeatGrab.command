@@ -28,7 +28,7 @@ if [ -z "$UV" ]; then
 fi
 export UV_PYTHON_INSTALL_DIR="$APP/python"
 "$UV" venv -q --seed --allow-existing --python 3.12 "$APP/venv"
-"$UV" pip install -q --python "$APP/venv/bin/python" -U "yt-dlp[default]" librosa numpy soundfile imageio-ffmpeg deno
+"$UV" pip install -q --python "$APP/venv/bin/python" -U "yt-dlp[default,curl-cffi]" librosa numpy soundfile pedalboard imageio-ffmpeg deno
 cp engine/beatgrab_helper.py "$APP/beatgrab_helper.py"
 
 step "3/3  Check / Controllo"

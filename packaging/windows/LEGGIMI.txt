@@ -1,6 +1,6 @@
 BeatGrab
 ========
-Incolli il link di un beat su YouTube: lo scarica in WAV o MP3, ti dice BPM e
+Incolli il link di un beat (YouTube, SoundCloud, TikTok...): lo scarica in WAV o MP3, ti dice BPM e
 tonalità e lo trascini dentro FL Studio.
 
 Installazione (una volta sola)
@@ -20,11 +20,13 @@ Installazione (una volta sola)
 Uso
 ---
 - Copia il link del beat su YouTube e premi "Incolla" nel plugin.
+- "Adatta la traccia" ne crea una copia al tempo e nella tonalità del progetto; l'originale resta com'è.
 - Trascina il beat dalla barra in basso del plugin nella Playlist.
 - I file finiscono in Musica\BeatGrab (si cambia dalle Impostazioni). Tutto quello che
   metti in quella cartella entra in libreria.
 - La lingua segue quella del sistema; si cambia dalle Impostazioni.
 - Se un giorno YouTube smette di scaricare: Impostazioni > Aggiorna motore.
+- Le nuove versioni compaiono in alto nel plugin: premi "Aggiorna ora", poi riavvia FL Studio.
 
 I beat "free" su YouTube di solito sono gratis solo per uso non commerciale:
 se pubblichi una canzone, compra la licenza dal producer (il plugin mostra le

@@ -7,10 +7,12 @@ Talks to the plugin with one JSON object per line on stdout. Everything else
 (yt-dlp logs, warnings) goes to stderr.
 
 Commands:
-  download --url URL --out DIR [--format wav|mp3]
+  download --url URL --out DIR [--format wav|mp3] [--tiktok-browser NAME]
   analyze  --file PATH
   check
-  update
+  update                          yt-dlp and the other engine packages
+  app-check   --current X.Y.Z     is there a newer BeatGrab release on GitHub?
+  app-update  --current X.Y.Z     download it and replace the installed plugin
 """
 import argparse
 import json
@@ -697,6 +699,34 @@ def _resolve_splice(url):
                   "uploader": m.group(1).replace("-", " ").title(), "webpage_url": page_url}
 
 
+class HelperError(RuntimeError):
+    """An error the interface can offer a specific way out of (see `code`)."""
+
+    def __init__(self, message, code):
+        super().__init__(message)
+        self.code = code
+
+
+# ---------------------------------------------------------------- TikTok ----
+# TikTok sends many connections to its login page even for public videos. When the
+# user opts in, yt-dlp reads the TikTok session from a browser they're signed in with.
+_TIKTOK = re.compile(r"^https?://(?:[\w-]+\.)*tiktok\.com(?:[/?#]|$)", re.I)
+_TIKTOK_PLAYER = re.compile(r"^https?://(?:www\.)?tiktok\.com/player/v1/(\d+)", re.I)
+
+
+def _browsers():
+    """Browsers on this computer whose cookies yt-dlp can read."""
+    home = os.path.expanduser("~")
+    if IS_WIN:
+        # Chrome, Edge and Brave encrypt cookies so that only they can read them on Windows.
+        roots = {"firefox": os.path.join(os.environ.get("APPDATA", ""), "Mozilla", "Firefox", "Profiles")}
+    else:
+        sup = os.path.join(home, "Library", "Application Support")
+        roots = {"chrome": os.path.join(sup, "Google", "Chrome"), "firefox": os.path.join(sup, "Firefox", "Profiles"),
+                 "brave": os.path.join(sup, "BraveSoftware", "Brave-Browser"), "edge": os.path.join(sup, "Microsoft Edge")}
+    return [name for name, path in roots.items() if os.path.isdir(path)]
+
+
 def _blocked(url):
     low = url.lower()
     host = re.sub(r"^[a-z]+://", "", low).split("/")[0]
@@ -724,8 +754,14 @@ def _convert_audio(src, tmp, fmt, ffmpeg):
     return dest
 
 
-def cmd_download(url, out_dir, fmt):
+def cmd_download(url, out_dir, fmt, tiktok_browser=None):
     import yt_dlp
+    from yt_dlp.cookies import CookieLoadError
+
+    player = _TIKTOK_PLAYER.match(url)
+    if player:  # the embeddable player: same video, but yt-dlp only knows its normal address
+        url = f"https://www.tiktok.com/@/video/{player.group(1)}"
+    tiktok = bool(_TIKTOK.match(url))
 
     blocked = _blocked(url)
     if blocked:
@@ -802,6 +838,8 @@ def cmd_download(url, out_dir, fmt):
             "ffmpeg_location": ffmpeg,
             "retries": 3,
         }
+        if tiktok and tiktok_browser:
+            opts["cookiesfrombrowser"] = (tiktok_browser,)
 
         stage("metadata", "Lettura informazioni dal link…")
         try:
@@ -835,8 +873,16 @@ def cmd_download(url, out_dir, fmt):
 
                 stage("downloading", "Download audio…")
                 ydl.process_ie_result(info, download=True)
+        except CookieLoadError:
+            raise HelperError("Non riesco a leggere il login TikTok dal browser scelto. Provane un altro nelle impostazioni.",
+                              "tiktok_login")
         except yt_dlp.utils.DownloadError as e:
             msg = str(e).replace("ERROR: ", "")
+            if tiktok and re.search(r"requiring login|log in for access|cookies", msg, re.I):
+                if tiktok_browser:
+                    raise HelperError("TikTok chiede ancora il login: entra in TikTok dal browser scelto, poi riprova.",
+                                      "tiktok_login")
+                raise HelperError("TikTok da questa connessione mostra i video solo a chi ha fatto il login.", "tiktok_login")
             raise RuntimeError(_friendly_error(msg, url))
 
         files = [f for f in os.listdir(tmp) if f.lower().endswith("." + fmt)]
@@ -909,22 +955,269 @@ def cmd_analyze(path):
          key=text.get("key") or dbf.get("key") or analysis["key"])
 
 
+# ------------------------------------------------- match to the project ----
+def cmd_match(path, out_dir, from_bpm, to_bpm, semitones, key):
+    """A copy of the beat at the project's tempo and key. The original is never touched."""
+    if not os.path.isfile(path):
+        raise RuntimeError("File non trovato: è stato spostato o eliminato?")
+    if not (20 <= from_bpm <= 400 and 20 <= to_bpm <= 400 and -12 <= semitones <= 12):
+        raise RuntimeError("BPM o tonalità non validi.")
+    try:
+        from pedalboard import time_stretch
+        import soundfile as sf
+    except ImportError:
+        raise HelperError("Per adattare le tracce serve il motore aggiornato.", "engine_outdated")
+    ffmpeg = find_ffmpeg()
+    if not ffmpeg:
+        raise RuntimeError("ffmpeg non trovato. Esegui di nuovo l'installazione (install.sh / install.ps1).")
+
+    rate = to_bpm / from_bpm   # half or double time is the interface's choice
+    bpm = round(to_bpm, 2)
+    stage("matching", "Adatto la traccia…")
+    os.makedirs(out_dir, exist_ok=True)
+    tmp = tempfile.mkdtemp(prefix="beatgrab_")
+    try:
+        raw = os.path.join(tmp, "in.wav")
+        proc = subprocess.run([ffmpeg, "-v", "error", "-y", "-i", path, "-vn", "-ac", "2", "-c:a", "pcm_f32le", raw],
+                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False, **NO_WINDOW)
+        if proc.returncode != 0:
+            raise RuntimeError("Impossibile decodificare l'audio: " + proc.stderr.decode(errors="ignore")[-300:])
+        y, sr = sf.read(raw, dtype="float32", always_2d=True)
+        # formants are left to move with the pitch: this is a whole mix, not a voice
+        out = time_stretch(y.T.copy(), float(sr), stretch_factor=rate, pitch_shift_in_semitones=float(semitones),
+                           high_quality=True, preserve_formants=False)
+        peak = float(abs(out).max()) if out.size else 0.0
+        if peak > 0.999:   # stretching can overshoot: turn down instead of clipping
+            out = out * (0.999 / peak)
+        num = lambda v: f"{v:g}"
+        stem = re.sub(r"\s*-\s*\d{2,3}(?:\.\d+)?\s*BPM\b.*$", "", os.path.splitext(os.path.basename(path))[0], flags=re.I)
+        name = f"{stem} - {num(bpm)} BPM{' ' + key if key else ''} (da {num(from_bpm)}, {semitones:+d}).wav"
+        done = os.path.join(tmp, "out.wav")
+        sf.write(done, out.T, sr, subtype="PCM_24")
+        dest = os.path.join(out_dir, name)
+        if os.path.exists(dest):   # it may be open in FL Studio
+            dest = unique_path(dest)
+        shutil.move(done, dest)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    emit("matched", file=dest, bpm=bpm, semitones=semitones)
+
+
 def cmd_check():
     import yt_dlp
     emit("check", ok=bool(find_ffmpeg()), ytdlp=yt_dlp.version.__version__,
-         ffmpeg=find_ffmpeg(), deno=find_tool("deno"),
+         ffmpeg=find_ffmpeg(), deno=find_tool("deno"), browsers=_browsers(),
          python=sys.version.split()[0])
+
+
+# Everything the engine needs. The installers list the same packages.
+PACKAGES = ["yt-dlp[default,curl-cffi]", "librosa", "numpy", "soundfile", "imageio-ffmpeg", "deno", "pedalboard"]
 
 
 def cmd_update():
     stage("updating", "Aggiornamento yt-dlp…")
-    proc = subprocess.run([sys.executable, "-m", "pip", "install", "-q", "-U", "yt-dlp[default]", "deno"],
+    proc = subprocess.run([sys.executable, "-m", "pip", "install", "-q", "-U", *PACKAGES],
                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, check=False, **NO_WINDOW)
     if proc.returncode != 0:
         raise RuntimeError("Aggiornamento fallito: " + proc.stdout.decode(errors="ignore")[-300:])
     out = subprocess.run([sys.executable, "-c", "import yt_dlp;print(yt_dlp.version.__version__)"],
                          stdout=subprocess.PIPE, check=False, **NO_WINDOW).stdout.decode().strip()
     emit("updated", ytdlp=out)
+
+
+# ------------------------------------------------------- plugin updates ----
+REPO = "luigicarmone/beatgrab"
+APP_DIR = os.path.dirname(os.path.abspath(__file__))
+_CHECK_EVERY = 6 * 3600
+
+
+def _version(v):
+    m = re.match(r"v?(\d+)\.(\d+)(?:\.(\d+))?$", (v or "").strip())
+    return tuple(int(x or 0) for x in m.groups()) if m else None
+
+
+def _http(url):
+    import urllib.request
+    return urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "BeatGrab"}), timeout=20)
+
+
+def _update_state(**changes):
+    """update.json: last answer from GitHub, plus the version already put on disk."""
+    path = os.path.join(APP_DIR, "update.json")
+    try:
+        with open(path, encoding="utf-8") as f:
+            state = json.load(f)
+    except (OSError, ValueError):
+        state = {}
+    if changes:
+        state.update(changes)
+        with open(path + ".tmp", "w", encoding="utf-8") as f:
+            json.dump(state, f)
+        os.replace(path + ".tmp", path)
+    return state
+
+
+def _latest_release(force=False):
+    import time
+    state = _update_state()
+    if not force and state.get("version") and 0 <= time.time() - state.get("checkedAt", 0) < _CHECK_EVERY:
+        return state
+    with _http(f"https://api.github.com/repos/{REPO}/releases/latest") as r:
+        rel = json.load(r)
+    want = "BeatGrab-windows.zip" if IS_WIN else "BeatGrab-mac.zip"
+    asset = next((a for a in rel.get("assets", []) if a.get("name") == want), None)
+    version = _version(rel.get("tag_name"))
+    if not asset or not version:
+        raise RuntimeError("L'ultima versione su GitHub non ha un pacchetto per questo computer.")
+    return _update_state(checkedAt=time.time(), version=".".join(map(str, version)),
+                         url=asset["browser_download_url"], digest=asset.get("digest") or "",
+                         page=rel.get("html_url") or "", notes=(rel.get("body") or "")[:4000])
+
+
+def _emit_app(state, current):
+    latest, cur, done = _version(state.get("version")), _version(current), _version(state.get("installed"))
+    newer = bool(latest and cur and latest > cur)
+    emit("app", version=state.get("version"), page=state.get("page"), notes=state.get("notes"),
+         available=newer and done != latest, restart=bool(done and cur and done > cur and done == latest))
+
+
+def cmd_app_check(current, force):
+    _emit_app(_latest_release(force), current)
+
+
+def _download_release(state, tmp):
+    """The release zip, checked against the SHA-256 GitHub publishes for it."""
+    import hashlib
+    url, digest = state["url"], state["digest"]
+    if not url.startswith(f"https://github.com/{REPO}/releases/download/") or not digest.startswith("sha256:"):
+        raise RuntimeError("Aggiornamento non verificabile: scaricalo dalla pagina di GitHub.")
+    path, sha, done, last = os.path.join(tmp, "update.zip"), hashlib.sha256(), 0, -1
+    with _http(url) as r, open(path, "wb") as f:
+        total = int(r.headers.get("Content-Length") or 0)
+        while chunk := r.read(1 << 16):
+            f.write(chunk)
+            sha.update(chunk)
+            done += len(chunk)
+            pct = int(done * 100 / total) if total else 0
+            if pct != last:
+                last = pct
+                emit("progress", pct=pct)
+    if sha.hexdigest() != digest.split(":", 1)[1].lower():
+        raise RuntimeError("Il file scaricato è danneggiato: riprova.")
+    return path
+
+
+def _unpack(zip_path, tmp):
+    out = os.path.join(tmp, "x")
+    os.makedirs(out)
+    if IS_WIN:
+        import zipfile
+        with zipfile.ZipFile(zip_path) as z:
+            z.extractall(out)
+    else:  # ditto keeps the executable bits and the signature
+        subprocess.run(["/usr/bin/ditto", "-x", "-k", zip_path, out], check=True)
+    root = os.path.join(out, "BeatGrab")
+    needed = ["BeatGrab.vst3", os.path.join("engine", "beatgrab_helper.py")] + ([] if IS_WIN else ["BeatGrab.component"])
+    if not all(os.path.exists(os.path.join(root, n)) for n in needed):
+        raise RuntimeError("Il pacchetto di aggiornamento è incompleto.")
+    if not IS_WIN:
+        for b in ("BeatGrab.vst3", "BeatGrab.component"):
+            if subprocess.run(["/usr/bin/codesign", "--verify", "--deep", os.path.join(root, b)],
+                              stdout=subprocess.DEVNULL, stderr=sys.stderr, check=False).returncode:
+                raise RuntimeError("Il file scaricato è danneggiato: riprova.")
+    return root
+
+
+def _swap_mac(root):
+    """Renames, never overwrites: the DAW still has the old binary mapped in memory."""
+    base = os.path.expanduser("~/Library/Audio/Plug-Ins")
+    staged = []
+    for folder, bundle in (("VST3", "BeatGrab.vst3"), ("Components", "BeatGrab.component")):
+        dest_dir = os.path.join(base, folder)
+        os.makedirs(dest_dir, exist_ok=True)
+        new, old = os.path.join(dest_dir, ".beatgrab-new"), os.path.join(dest_dir, ".beatgrab-old")
+        for leftover in (new, old):
+            shutil.rmtree(leftover, ignore_errors=True)
+        subprocess.run(["/usr/bin/ditto", os.path.join(root, bundle), new], check=True)
+        staged.append((new, old, os.path.join(dest_dir, bundle)))
+    swapped = []
+    try:
+        for new, old, dest in staged:
+            had_old = os.path.exists(dest)
+            if had_old:
+                os.rename(dest, old)
+            swapped.append((old, dest, had_old))
+            os.rename(new, dest)
+    except OSError:
+        for old, dest, had_old in swapped:  # put the previous version back
+            if had_old:
+                shutil.rmtree(dest, ignore_errors=True)
+                os.rename(old, dest)
+        for new, _, _ in staged:
+            shutil.rmtree(new, ignore_errors=True)
+        raise
+    for _, old, _ in staged:
+        shutil.rmtree(old, ignore_errors=True)
+
+
+def _swap_windows(root):
+    """Program Files needs admin rights (one Windows prompt). A loaded DLL can't be
+    overwritten but can be renamed, so the DAW may stay open."""
+    import base64
+    q = lambda s: "'" + s.replace("'", "''") + "'"  # noqa: E731
+    src = os.path.join(root, "BeatGrab.vst3")
+    dest = os.path.join(os.environ.get("CommonProgramFiles", r"C:\Program Files\Common Files"), "VST3", "BeatGrab.vst3")
+    script = f"""
+$ErrorActionPreference = 'Stop'
+$src = {q(src)}; $dest = {q(dest)}
+$dll = Join-Path $dest 'Contents\\x86_64-win\\BeatGrab.vst3'
+$old = $null
+try {{
+  Get-ChildItem $dest -Recurse -Filter '*.old' -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
+  if (Test-Path $dll) {{ $old = "$dll." + [guid]::NewGuid().ToString('N') + '.old'; Move-Item $dll $old }}
+  New-Item -ItemType Directory -Force $dest | Out-Null
+  Copy-Item -Recurse -Force (Join-Path $src '*') $dest
+  exit 0
+}} catch {{
+  if ($old -and (Test-Path $old)) {{ Remove-Item -Force $dll -ErrorAction SilentlyContinue; Move-Item $old $dll }}
+  exit 1
+}}"""
+    enc = base64.b64encode(script.encode("utf-16-le")).decode()
+    # A refused prompt makes Start-Process throw, so the outer PowerShell exits with 2.
+    outer = ("try { $p = Start-Process powershell -Verb RunAs -WindowStyle Hidden -Wait -PassThru -ArgumentList "
+             f"'-NoProfile -ExecutionPolicy Bypass -EncodedCommand {enc}'; exit $p.ExitCode }} catch {{ exit 2 }}")
+    code = subprocess.run(["powershell", "-NoProfile", "-Command", outer], stdout=subprocess.DEVNULL,
+                          stderr=sys.stderr, check=False, **NO_WINDOW).returncode
+    if code == 2:
+        raise RuntimeError("Per aggiornare serve il permesso di Windows: riprova e scegli Sì.")
+    if code:
+        raise RuntimeError("Windows non ha permesso di sostituire il plugin: chiudi FL Studio e riprova.")
+
+
+def cmd_app_update(current):
+    stage("checking", "Controllo l'ultima versione…")
+    state = _latest_release(force=True)
+    if not (_version(state["version"]) > (_version(current) or (0, 0, 0))):
+        return _emit_app(state, current)
+    tmp = tempfile.mkdtemp(prefix="beatgrab_update_")
+    try:
+        stage("downloading", "Scarico la nuova versione…")
+        root = _unpack(_download_release(state, tmp), tmp)
+        helper = os.path.join(root, "engine", "beatgrab_helper.py")
+        # The new engine installs its own packages, before anything is replaced.
+        stage("engine", "Aggiorno il motore…")
+        out = subprocess.run([sys.executable, "-I", helper, "update"], stdout=subprocess.PIPE, stderr=sys.stderr,
+                             check=False, **NO_WINDOW)
+        if out.returncode:
+            raise RuntimeError("Non sono riuscito ad aggiornare il motore: controlla la connessione e riprova.")
+        stage("installing", "Installo il plugin…")
+        (_swap_windows if IS_WIN else _swap_mac)(root)
+        me = os.path.join(APP_DIR, "beatgrab_helper.py")
+        shutil.copyfile(helper, me + ".new")
+        os.replace(me + ".new", me)
+        _emit_app(_update_state(installed=state["version"]), current)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
 
 
 def main():
@@ -935,10 +1228,23 @@ def main():
     d.add_argument("--url", required=True)
     d.add_argument("--out", required=True)
     d.add_argument("--format", default="wav", choices=["wav", "mp3"])
+    d.add_argument("--tiktok-browser", choices=["chrome", "firefox", "brave", "edge"])
     a = sub.add_parser("analyze")
     a.add_argument("--file", required=True)
+    m = sub.add_parser("match")
+    m.add_argument("--file", required=True)
+    m.add_argument("--out", required=True)
+    m.add_argument("--from-bpm", type=float, required=True)
+    m.add_argument("--to-bpm", type=float, required=True)
+    m.add_argument("--semitones", type=int, default=0)
+    m.add_argument("--key", default="")
     sub.add_parser("check")
     sub.add_parser("update")
+    ac = sub.add_parser("app-check")
+    ac.add_argument("--current", required=True)
+    ac.add_argument("--force", action="store_true")
+    au = sub.add_parser("app-update")
+    au.add_argument("--current", required=True)
     args = ap.parse_args()
     if args.log:
         try:
@@ -950,16 +1256,22 @@ def main():
             pass
     try:
         if args.cmd == "download":
-            cmd_download(args.url, args.out, args.format)
+            cmd_download(args.url, args.out, args.format, args.tiktok_browser)
         elif args.cmd == "analyze":
             cmd_analyze(args.file)
+        elif args.cmd == "match":
+            cmd_match(args.file, args.out, args.from_bpm, args.to_bpm, args.semitones, args.key)
         elif args.cmd == "check":
             cmd_check()
         elif args.cmd == "update":
             cmd_update()
+        elif args.cmd == "app-check":
+            cmd_app_check(args.current, args.force)
+        elif args.cmd == "app-update":
+            cmd_app_update(args.current)
     except Exception as e:  # noqa: BLE001
         traceback.print_exc(file=sys.stderr)
-        emit("error", message=str(e) or e.__class__.__name__)
+        emit("error", message=str(e) or e.__class__.__name__, code=getattr(e, "code", None))
         sys.exit(1)
 
 

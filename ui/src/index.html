@@ -5,363 +5,285 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>BeatGrab</title>
 <style>
+@font-face { font-family: "Sans"; font-weight: 400 700; src: url(data:font/woff2;base64,/*FONT_SANS*/) format("woff2"); }
+@font-face { font-family: "Marker"; src: url(data:font/woff2;base64,/*FONT_MARKER*/) format("woff2"); }
+
+/* A burned CD on a desk: silver, ink, and the blue of the marker. Blue is what plays or acts. */
 :root {
-  --base: #0b0c10;
-  --glass: rgba(255, 255, 255, 0.055);
-  --glass-strong: rgba(255, 255, 255, 0.09);
-  --glass-edge: rgba(255, 255, 255, 0.10);
-  --glass-hi: rgba(255, 255, 255, 0.14);
-  --ink: #f4f2ee;
-  --ink-2: rgba(244, 242, 238, 0.68);
-  --ink-3: rgba(244, 242, 238, 0.42);
-  --amber: #ffb547;
-  --amber-2: #ff8a3d;
-  --ok: #7be0a8;
-  --warn: #ff7b6b;
-  --ui: -apple-system, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
-  --display: ui-rounded, "SF Pro Rounded", -apple-system, "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
-  --blur: blur(28px) saturate(170%);
+  --silver: #c9ced2; --light: #e4e7e9; --groove: #a4abb1; --grey: #454c53; --ink: #14171a; --blue: #1b2fd6;
+  --ui: "Sans", "Helvetica Neue", Arial, sans-serif;
+  --marker: "Marker", "Marker Felt", cursive;
+  --ease: cubic-bezier(.2, .8, .2, 1);
+  --disc: clamp(104px, calc(100vh - 400px), 316px);
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; }
-body {
-  background: var(--base); color: var(--ink);
-  font: 13px/1.45 var(--ui); -webkit-font-smoothing: antialiased;
-  overflow: hidden; user-select: none; -webkit-user-select: none;
-}
+body { background: var(--silver); color: var(--ink); font: 400 14px/1.4 var(--ui); -webkit-font-smoothing: antialiased; overflow: hidden; user-select: none; -webkit-user-select: none; }
 button, input, select { font: inherit; color: inherit; }
-button { cursor: pointer; }
-:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+button { cursor: pointer; border: 0; background: none; padding: 0; }
+h1, h2, h3, p { margin: 0; }
+:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 .hidden { display: none !important; }
+.ic { width: 18px; height: 18px; flex: none; display: block; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.ic.s { width: 15px; height: 15px; }
+.ic.fill { fill: currentColor; }
+.grow { flex: 1; min-width: 0; }
+.muted { color: var(--grey); }
+.sel-text { user-select: text; -webkit-user-select: text; }
 
-/* ------------------------------------------------------------ ambient */
-.ambient { position: fixed; inset: -10%; z-index: 0; pointer-events: none; }
-.ambient .layer {
-  position: absolute; inset: 0; background-size: cover; background-position: center;
-  filter: blur(70px) saturate(1.7) brightness(0.55); transform: scale(1.15);
-  opacity: 0; transition: opacity 900ms ease;
-}
-.ambient .layer.on { opacity: 1; }
-.ambient .fallback {
-  position: absolute; inset: 0;
-  background:
-    radial-gradient(40% 50% at 20% 25%, rgba(255, 138, 61, 0.28), transparent 70%),
-    radial-gradient(45% 55% at 85% 70%, rgba(120, 90, 255, 0.20), transparent 70%),
-    radial-gradient(50% 60% at 60% 10%, rgba(255, 181, 71, 0.14), transparent 70%);
-}
-.vignette { position: fixed; inset: 0; z-index: 0; pointer-events: none; background: linear-gradient(180deg, rgba(11,12,16,0.15), rgba(11,12,16,0.55) 70%, var(--base)); }
-
-.glass {
-  background: var(--glass);
-  -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur);
-  border: 1px solid var(--glass-edge);
-  box-shadow: inset 0 1px 0 rgba(255,255,255,0.07), 0 12px 36px rgba(0,0,0,0.28);
-}
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 38px; padding: 0 16px; border-radius: 19px; font-weight: 600; white-space: nowrap; transition: background .15s, color .15s, transform .1s; }
+.btn:hover { background: var(--light); }
+.btn:active { transform: scale(.97); }
+.btn.dark { background: var(--ink); color: #fff; }
+.btn.dark:hover { background: #30363b; }
+.btn.blue { background: var(--blue); color: #fff; }
+.btn.blue:hover { background: #3447e6; }
+.btn.small { height: 32px; padding: 0 12px; font-size: 13px; }
+.btn.plain { font-weight: 400; }
+.btn:disabled { opacity: .5; cursor: default; }
+.icon { width: 40px; height: 40px; border-radius: 20px; display: grid; place-items: center; flex: none; position: relative; transition: background .15s; }
+.icon:hover, .icon.on { background: var(--light); }
+.icon.tiny { width: 32px; height: 32px; }
+.icon .dot { position: absolute; right: 8px; top: 8px; width: 8px; height: 8px; border-radius: 4px; background: var(--blue); }
 
 /* ------------------------------------------------------------ shell */
-.app { position: relative; z-index: 1; height: 100vh; display: grid; grid-template-rows: auto auto 1fr; padding: 12px 14px 0; gap: 12px; }
+.app { height: 100vh; display: grid; grid-template-rows: auto auto minmax(0, 1fr); }
+.top { display: flex; align-items: center; gap: 14px; padding: 14px 20px 10px; }
+.logo { display: flex; align-items: center; gap: 9px; font-weight: 700; font-size: 17px; letter-spacing: -.02em; }
+.logo svg { width: 32px; height: 32px; fill: var(--ink); transition: transform .6s var(--ease); }
+.logo:hover svg { transform: rotate(90deg); }
+.link { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; height: 42px; padding: 0 5px 0 16px; border-radius: 21px; background: var(--light); }
+.link:focus-within { box-shadow: 0 0 0 2px var(--blue); }
+.link input { flex: 1; min-width: 0; border: 0; background: none; outline: none; user-select: text; -webkit-user-select: text; }
+input::placeholder { color: var(--grey); opacity: 1; }
+.tools { display: flex; }
+.bar { margin: 0 20px 10px; padding: 6px 6px 6px 16px; min-height: 44px; border-radius: 14px; background: var(--light); display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.bar.new { background: linear-gradient(#3447e6, #3447e6) no-repeat left / var(--pct, 0%) 100%, var(--blue); color: #fff; animation: drop .4s var(--ease); }
+.bar.new .btn:hover { background: #ffffff26; }
+.bar.new .btn.white { background: #fff; color: var(--blue); }
+@keyframes drop { from { transform: translateY(-12px); opacity: 0; } }
 
-.topbar { display: flex; align-items: center; gap: 14px; height: 40px; padding: 0 6px 0 4px; }
-.logo { display: flex; align-items: center; gap: 9px; font-weight: 750; font-size: 14px; letter-spacing: -0.01em; }
-.logo i { width: 22px; height: 22px; border-radius: 7px; background: conic-gradient(from 210deg, var(--amber), var(--amber-2), #ff5f8a, var(--amber)); box-shadow: 0 0 14px rgba(255,150,60,.5); position: relative; }
-.logo i::after { content: ""; position: absolute; inset: 6px; border-radius: 50%; background: var(--base); box-shadow: inset 0 0 0 2px rgba(255,255,255,.2); }
-.tabs { display: flex; gap: 2px; padding: 3px; border-radius: 11px; }
-.tab { border: 0; background: none; padding: 5px 14px; border-radius: 8px; color: var(--ink-2); font-weight: 600; display: flex; gap: 6px; align-items: center; }
-.tab:hover { color: var(--ink); }
-.tab.on { background: var(--glass-hi); color: var(--ink); box-shadow: inset 0 1px 0 rgba(255,255,255,.12); }
-.tab .n { font-size: 11px; color: var(--ink-3); font-weight: 600; font-variant-numeric: tabular-nums; }
-.spacer { flex: 1; }
-.status { display: flex; align-items: center; gap: 7px; color: var(--ink-3); font-size: 12px; }
-.dot { width: 7px; height: 7px; border-radius: 50%; background: #555; flex: none; }
-.dot.ok { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
-.dot.warn { background: var(--warn); box-shadow: 0 0 8px var(--warn); }
-.dot.busy { background: var(--amber); box-shadow: 0 0 8px var(--amber); animation: pulse 1.2s ease-in-out infinite; }
-@keyframes pulse { 50% { opacity: .3; } }
-.icon-btn { width: 34px; height: 34px; border-radius: 10px; border: 1px solid transparent; background: none; display: grid; place-items: center; color: var(--ink-2); }
-.icon-btn:hover { background: var(--glass); border-color: var(--glass-edge); color: var(--ink); }
-.icon-btn svg { width: 17px; height: 17px; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.main { display: grid; grid-template-columns: 324px minmax(0, 1fr); gap: 30px; padding: 0 20px; min-height: 0; }
+.scroll { overflow: hidden auto; min-height: 0; }
+/* no scrollbars anywhere: wheel and trackpad are enough */
+* { scrollbar-width: none; }
+::-webkit-scrollbar { display: none; }
 
-.btn {
-  border: 1px solid var(--glass-edge); background: var(--glass-strong); border-radius: 10px;
-  padding: 6px 13px; white-space: nowrap; font-weight: 550; font-size: 12.5px;
-  box-shadow: inset 0 1px 0 rgba(255,255,255,0.08);
-  transition: background .15s, border-color .15s;
-}
-.btn:hover { background: rgba(255,255,255,0.15); }
-.btn.primary {
-  background: linear-gradient(135deg, #ffc560, var(--amber-2)); border-color: rgba(255,200,120,.6);
-  color: #2a1604; font-weight: 750; box-shadow: 0 6px 20px rgba(255,138,61,.35), inset 0 1px 0 rgba(255,255,255,.45);
-}
-.btn.primary:hover { filter: brightness(1.06); }
-.btn.quiet { background: none; border-color: transparent; box-shadow: none; color: var(--ink-2); }
-.btn.quiet:hover { color: var(--ink); background: var(--glass); }
-.btn.danger { color: var(--warn); }
-.btn:disabled { opacity: .45; cursor: default; }
-
-/* ------------------------------------------------------------ link bar */
-.linkbar { border-radius: 16px; padding: 7px 7px 7px 16px; display: flex; align-items: center; gap: 10px; }
-.linkbar svg { width: 18px; height: 18px; stroke: var(--ink-3); fill: none; stroke-width: 1.8; flex: none; }
-.linkbar input { flex: 1; min-width: 0; background: none; border: 0; outline: none; font-size: 15px; user-select: text; -webkit-user-select: text; }
-.linkbar input::placeholder { color: var(--ink-3); }
-.linkbar .btn { padding: 8px 16px; font-size: 13px; border-radius: 11px; }
-.hint { font-size: 12px; color: var(--ink-2); display: flex; gap: 12px; align-items: center; padding: 6px 4px 0; }
-.hint:empty { display: none; }
-.hint .err { color: var(--warn); }
-.hint a { color: var(--amber); cursor: pointer; font-weight: 650; }
-.hint a.mute { color: var(--ink-3); font-weight: 500; }
-
-/* ------------------------------------------------------------ views */
-.view { min-height: 0; display: none; }
-.view.on { display: grid; }
-#viewBeat { grid-template-columns: 280px 1fr; gap: 12px; }
-#viewLib { grid-template-rows: auto 1fr; gap: 12px; }
-
-.rail { border-radius: 18px; display: flex; flex-direction: column; min-height: 0; overflow: hidden; margin-bottom: 12px; }
-.rail h3 { margin: 0; padding: 14px 16px 6px; font-size: 12px; color: var(--ink-3); font-weight: 600; display: flex; justify-content: space-between; }
-.rail h3 a { color: var(--ink-2); cursor: pointer; font-weight: 550; }
-.rail h3 a:hover { color: var(--ink); }
-.scroll { overflow-y: auto; min-height: 0; }
-.scroll::-webkit-scrollbar, .grid::-webkit-scrollbar { width: 8px; }
-.scroll::-webkit-scrollbar-thumb, .grid::-webkit-scrollbar-thumb { background: rgba(255,255,255,.12); border-radius: 4px; border: 2px solid transparent; background-clip: padding-box; }
-.rail .scroll { flex: 1; padding: 0 8px 10px; }
-
-.item { display: grid; grid-template-columns: 42px 1fr auto; gap: 10px; align-items: center; padding: 7px 8px; border-radius: 12px; cursor: pointer; }
-.item:hover { background: rgba(255,255,255,.05); }
-.item.sel { background: rgba(255,255,255,.10); box-shadow: inset 0 1px 0 rgba(255,255,255,.08); }
-.cover { width: 42px; height: 42px; border-radius: 9px; object-fit: cover; background: linear-gradient(135deg, #2a2b33, #1a1b21); display: block; }
-.cover.ph { display: grid; place-items: center; color: var(--ink-3); font-size: 15px; font-weight: 700; font-family: var(--display); }
-.item .t { min-width: 0; }
-.item .nm { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.item .sub { font-size: 11.5px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.item .meta { text-align: right; font-variant-numeric: tabular-nums; line-height: 1.2; }
-.item .meta b { font-family: var(--display); font-size: 14px; }
-.item .meta span { display: block; font-size: 11px; color: var(--amber); font-weight: 650; }
-.item.missing { opacity: .45; }
-
-.job { padding: 9px 10px; border-radius: 12px; background: rgba(255,255,255,.06); margin: 2px 0 6px; }
-.job .row1 { display: flex; gap: 8px; align-items: center; }
-.job .nm { flex: 1; min-width: 0; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.job .sub { font-size: 11.5px; color: var(--ink-3); margin-top: 2px; }
-.job.error .sub { color: var(--warn); }
-.job .x { border: 0; background: none; color: var(--ink-3); padding: 0 4px; font-size: 15px; }
-.job .x:hover { color: var(--ink); }
-.bar { height: 4px; background: rgba(255,255,255,.08); border-radius: 3px; margin-top: 8px; overflow: hidden; }
-.bar i { display: block; height: 100%; width: 0; border-radius: 3px; background: linear-gradient(90deg, var(--amber), var(--amber-2)); transition: width .3s linear; }
-.bar.indef i { width: 35%; animation: slide 1.2s ease-in-out infinite; }
-@keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(300%); } }
-
-/* ------------------------------------------------------------ detail */
-.detail { min-height: 0; overflow-y: auto; padding: 4px 6px 24px 4px; }
-.hero { display: grid; grid-template-columns: 150px 1fr; gap: 20px; align-items: end; }
-.hero .art { width: 150px; height: 150px; border-radius: 18px; object-fit: cover; box-shadow: 0 18px 40px rgba(0,0,0,.45); background: linear-gradient(135deg, #2c2d36, #17181d); }
-.hero .art.ph { display: grid; place-items: center; font: 700 48px var(--display); color: var(--ink-3); }
-.hero h1 { margin: 0; font: 800 34px/1.05 var(--display); letter-spacing: -0.03em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; user-select: text; -webkit-user-select: text; }
-.hero .by { color: var(--ink-2); font-size: 14px; margin-top: 4px; }
-.hero .yt { color: var(--ink-3); font-size: 11.5px; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.hero .actions { display: flex; gap: 6px; margin-top: 12px; flex-wrap: wrap; }
-
-.stats { display: grid; grid-template-columns: 1.1fr 1.1fr .8fr; gap: 12px; margin-top: 20px; }
-.stat { border-radius: 18px; padding: 14px 18px 14px; position: relative; overflow: hidden; }
-.stat::before { content: ""; position: absolute; inset: auto -30% -60% auto; width: 70%; height: 120%; background: radial-gradient(closest-side, rgba(255,181,71,.18), transparent); pointer-events: none; }
-.stat .lbl { font-size: 12px; color: var(--ink-3); font-weight: 600; display: flex; justify-content: space-between; align-items: center; min-height: 20px; }
-.stat .big { font: 800 56px/1 var(--display); letter-spacing: -0.04em; margin-top: 8px; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.stat .big small { font-size: 20px; letter-spacing: 0; color: var(--ink-2); font-weight: 650; margin-left: 6px; }
-.stat .big sup { font-size: 30px; vertical-align: 18px; margin-left: 1px; }
-.stat .src { margin-top: 10px; display: flex; gap: 6px; flex-wrap: wrap; }
-.badge { font-size: 11px; padding: 2px 8px; border-radius: 999px; background: rgba(255,255,255,.08); color: var(--ink-2); display: inline-flex; align-items: center; gap: 5px; }
-.badge.ok::before, .badge.warn::before, .badge.man::before { content: ""; width: 5px; height: 5px; border-radius: 50%; }
-.badge.ok::before { background: var(--ok); }
-.badge.warn { color: var(--warn); } .badge.warn::before { background: var(--warn); }
-.badge.man::before { background: var(--amber); }
-.copy { border: 0; background: rgba(255,255,255,.08); color: var(--ink-2); border-radius: 7px; font-size: 11px; padding: 2px 8px; opacity: 0; transition: opacity .15s; }
-.stat:hover .copy, .copy:focus-visible { opacity: 1; }
-.copy:hover { color: var(--ink); }
-.compat { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 10px; }
-.compat button { border: 0; background: rgba(255,255,255,.08); color: var(--ink-2); border-radius: 7px; font-size: 11.5px; padding: 2px 7px; font-weight: 650; }
-.compat button:hover { color: var(--ink); background: rgba(255,255,255,.14); }
-
-.panel { border-radius: 18px; padding: 14px 18px; margin-top: 12px; }
-.facts { width: 100%; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
-.facts th, .facts td { text-align: left; padding: 7px 12px 7px 0; border-bottom: 1px solid rgba(255,255,255,.07); font-weight: 400; }
-.facts tr:last-child th, .facts tr:last-child td { border-bottom: 0; }
-.facts thead th { color: var(--ink-3); font-size: 11.5px; padding-top: 0; }
-.facts tbody th { color: var(--ink-2); width: 32%; }
-.facts td.none { color: var(--ink-3); }
-.facts small { color: var(--ink-3); font-size: 11px; }
-.facts .val { border: 0; background: none; padding: 0; font-weight: 650; }
-.facts .val:hover { color: var(--amber); }
-.facts td.bad .val { color: var(--warn); }
-.fix { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 12px; }
-.fix .lbl { color: var(--ink-3); font-size: 12px; margin-right: 2px; }
-.fix .btn { padding: 4px 11px; font-size: 12px; }
-.tapping { font: 800 17px var(--display); color: var(--amber); margin: 0 4px; font-variant-numeric: tabular-nums; }
-.linkish { border: 0; background: none; padding: 0; color: var(--amber); font-size: 12px; font-weight: 600; }
-.mismatch { margin: 8px 0 0; color: var(--warn); font-size: 12px; }
-
-.player { display: grid; grid-template-columns: 46px 1fr auto; gap: 14px; align-items: center; }
-.play { width: 46px; height: 46px; border-radius: 50%; border: 0; display: grid; place-items: center; background: linear-gradient(135deg, #ffc560, var(--amber-2)); box-shadow: 0 6px 18px rgba(255,138,61,.4); }
-.play svg { width: 16px; height: 16px; fill: #2a1604; }
-canvas.wave { width: 100%; height: 52px; display: block; cursor: pointer; }
-.time { font-variant-numeric: tabular-nums; color: var(--ink-3); font-size: 12px; min-width: 80px; text-align: right; }
-
-.notes dl { display: grid; grid-template-columns: 130px 1fr; gap: 8px 14px; margin: 0; font-size: 12.5px; }
-.notes dt { color: var(--ink-3); }
-.notes dd { margin: 0; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
-.notes a, .desc-full a { color: var(--amber); cursor: pointer; }
-.desc-full { white-space: pre-wrap; color: var(--ink-2); font-size: 12.5px; line-height: 1.6; max-height: 240px; overflow-y: auto; margin-top: 10px; user-select: text; -webkit-user-select: text; overflow-wrap: anywhere; }
-
-.empty { display: grid; place-items: center; height: 100%; text-align: center; }
-.empty .big { font: 800 30px/1.1 var(--display); letter-spacing: -0.03em; margin: 18px 0 8px; }
-.empty p { color: var(--ink-2); margin: 0 auto; max-width: 420px; line-height: 1.6; }
-.disc { width: 120px; height: 120px; border-radius: 50%; margin: 0 auto; background: repeating-radial-gradient(circle, #1b1c22 0 2px, #26272e 2px 4px); box-shadow: 0 20px 50px rgba(0,0,0,.5), inset 0 0 0 1px rgba(255,255,255,.08); position: relative; animation: spin 6s linear infinite; }
-.disc::after { content: ""; position: absolute; inset: 40px; border-radius: 50%; background: conic-gradient(from 210deg, var(--amber), var(--amber-2), #ff5f8a, var(--amber)); box-shadow: 0 0 20px rgba(255,150,60,.5); }
-.disc::before { content: ""; position: absolute; top: 10px; left: 50%; width: 3px; height: 26px; margin-left: -1.5px; border-radius: 2px; background: rgba(255,255,255,.25); }
+/* ------------------------------------------------------------ disc */
+.left { padding: 2px 2px 8px; margin: 0 -2px; }
+/* measured on the column itself, so a notice on top shrinks the disc instead of hiding the controls */
+@supports (container-type: size) { .left { container-type: size; } .disc { --disc: clamp(84px, calc(100cqh - 340px - var(--more, 0px)), 316px); } }
+.disc { width: var(--disc); height: var(--disc); margin: 0 auto; border-radius: 50%; position: relative; display: block; }
+.disc.in { animation: insert .6s var(--ease); }
+@keyframes insert { from { transform: translateX(-120%) rotate(-200deg); } }
+.plate { position: absolute; inset: 0; border-radius: 50%; overflow: hidden; background: #eef0f1; box-shadow: 0 0 0 1.5px #8b939a; animation: spin 5s linear infinite paused; }
+.playing .plate { animation-play-state: running; }
 @keyframes spin { to { transform: rotate(360deg); } }
+.plate img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.plate .ink { position: absolute; left: 14%; right: 14%; text-align: center; font: 400 calc(var(--disc) * .12)/1 var(--marker); color: var(--blue); overflow: hidden; white-space: nowrap; }
+.plate .ink.t { top: 13%; transform: rotate(-4deg); padding: .1em 0; }
+.plate .ink.b { bottom: 15%; font-size: calc(var(--disc) * .095); transform: rotate(-3deg); }
+.disc.cover .ink { display: none; }
+/* the shine and the hub stay still while the print turns, as on a real disc */
+.shine { position: absolute; inset: 0; border-radius: 50%; pointer-events: none; background: conic-gradient(from 342deg, #fff0, #fff8 14deg, #fff0 30deg 176deg, #fff6 194deg, #fff0 208deg); }
+.rim { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.disc .hover { position: absolute; inset: 0; display: grid; place-items: center; }
 
-/* ------------------------------------------------------------ library */
-.libbar { border-radius: 16px; padding: 8px 10px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-.field-in { background: rgba(255,255,255,.07); border: 1px solid var(--glass-edge); border-radius: 10px; padding: 6px 10px; outline: none; user-select: text; -webkit-user-select: text; }
-.field-in::placeholder { color: var(--ink-3); }
-.field-in:focus { border-color: rgba(255,181,71,.5); }
-#libSearch { width: 200px; }
-.range { display: flex; align-items: center; gap: 6px; color: var(--ink-3); font-size: 12px; }
-.range input { width: 54px; text-align: center; }
-select.field-in { padding-right: 26px; appearance: none; -webkit-appearance: none; background-image: linear-gradient(45deg, transparent 50%, var(--ink-2) 50%), linear-gradient(135deg, var(--ink-2) 50%, transparent 50%); background-position: calc(100% - 14px) 52%, calc(100% - 10px) 52%; background-size: 4px 4px; background-repeat: no-repeat; }
-select.field-in option { background: #1a1b21; }
-.chipbtn { border: 1px solid var(--glass-edge); background: rgba(255,255,255,.05); border-radius: 999px; padding: 5px 12px; font-size: 12px; color: var(--ink-2); }
-.chipbtn.on { background: rgba(255,181,71,.16); border-color: rgba(255,181,71,.45); color: var(--amber); }
-.libcount { color: var(--ink-3); font-size: 12px; margin-left: 4px; }
+.name { display: flex; align-items: flex-start; gap: 8px; margin-top: 14px; }
+.name h1 { font-size: 21px; line-height: 1.15; letter-spacing: -.02em; font-weight: 700; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.name .icon { margin: -5px -6px 0 0; }
+.vals { display: flex; align-items: center; gap: 4px; margin: 6px 0 0 -8px; }
+.vals .v { padding: 3px 8px; border-radius: 8px; font-weight: 600; font-size: 17px; font-variant-numeric: tabular-nums; }
+.vals .v:hover { background: var(--light); }
+.vals .warn { color: var(--blue); }
+.player { display: flex; align-items: center; gap: 12px; margin-top: 8px; }
+.play { width: 44px; height: 44px; border-radius: 22px; background: var(--blue); color: #fff; display: grid; place-items: center; flex: none; transition: transform .15s; }
+.play:hover { transform: scale(1.06); }
+canvas.wave { flex: 1; min-width: 0; height: 38px; display: block; cursor: pointer; }
+.time { font-size: 12px; color: var(--grey); font-variant-numeric: tabular-nums; width: 30px; text-align: right; }
 
-.grid { overflow-y: auto; min-height: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 12px; align-content: start; padding: 0 2px 20px; }
-.card { border-radius: 16px; padding: 10px; cursor: pointer; position: relative; transition: transform .15s ease, background .15s; }
-.card:hover { transform: translateY(-2px); background: rgba(255,255,255,.09); }
-.card.sel { box-shadow: 0 0 0 2px rgba(255,181,71,.6), 0 12px 36px rgba(0,0,0,.3); }
-.card .img { aspect-ratio: 1; border-radius: 11px; overflow: hidden; position: relative; background: linear-gradient(135deg, #2c2d36, #17181d); }
-.card .img img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.card .img .ph { position: absolute; inset: 0; display: grid; place-items: center; font: 800 40px var(--display); color: var(--ink-3); }
-.card .cplay { position: absolute; right: 8px; bottom: 8px; width: 34px; height: 34px; border-radius: 50%; border: 0; background: linear-gradient(135deg, #ffc560, var(--amber-2)); display: grid; place-items: center; opacity: 0; transform: translateY(4px); transition: .15s; box-shadow: 0 4px 14px rgba(0,0,0,.4); }
-.card:hover .cplay, .card .cplay.playing, .card .cplay:focus-visible { opacity: 1; transform: none; }
-.card .cplay svg { width: 12px; height: 12px; fill: #2a1604; }
-.card .nm { margin-top: 8px; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.card .sub { font-size: 11.5px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 16px; }
-.card .tags { display: flex; gap: 4px; margin-top: 7px; flex-wrap: wrap; }
-.tag { font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 6px; background: rgba(255,255,255,.08); font-variant-numeric: tabular-nums; }
-.tag.a { color: var(--amber); background: rgba(255,181,71,.12); }
-.card.missing { opacity: .45; }
-.card .miss { position: absolute; left: 8px; top: 8px; font-size: 10.5px; background: rgba(0,0,0,.6); padding: 2px 7px; border-radius: 6px; color: var(--warn); }
-.libempty { grid-column: 1 / -1; text-align: center; color: var(--ink-2); padding: 60px 0; }
+/* ------------------------------------------------------------ match */
+.match { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--groove); }
+.seg { display: flex; gap: 2px; padding: 3px; border: 1px solid var(--groove); border-radius: 20px; }
+.seg button { flex: 1; display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 32px; padding: 0 10px; border-radius: 16px; font-size: 13px; white-space: nowrap; transition: background .2s, color .2s; }
+.seg button.on { background: var(--ink); color: #fff; font-weight: 600; }
+.seg button:not(.on):hover { background: var(--light); }
+.mrow { display: grid; grid-template-columns: 58px 44px 15px 82px minmax(0, 1fr); gap: 8px; align-items: center; min-height: 34px; font-variant-numeric: tabular-nums; }
+.seg + .mrow { margin-top: 8px; }
+.mrow .l, .mrow .n { font-size: 13px; color: var(--grey); }
+.mrow .n { font-size: 12px; line-height: 1.2; }
+.mrow b { font-size: 16px; }
+body:has(.mrow.half) { --more: 56px; }
+@container (max-height: 470px) { body:has(.mrow.half) .disc { display: none; } }   /* smallest window: the button comes first */
+.mrow.half { grid-template-columns: 58px minmax(0, 1fr); margin: 4px 0; }
+.f { height: 28px; border: 0; border-radius: 8px; background: var(--light); padding: 0 8px; font-weight: 600; outline-offset: 0; width: 100%; user-select: text; -webkit-user-select: text; }
+select.f { appearance: none; -webkit-appearance: none; cursor: pointer; }
+.match .go { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.match .go .seg { flex: 1; }
+.match p { font-size: 13px; color: var(--grey); margin-top: 8px; }
+.match .err { color: var(--ink); font-weight: 600; }
+
+/* ------------------------------------------------------------ list */
+.right { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.lhead { display: flex; align-items: center; gap: 2px; padding: 0 4px 6px 14px; min-height: 46px; }
+.lhead b { font-weight: 600; flex: 1; }
+.lhead .find { width: 0; opacity: 0; padding: 0; height: 34px; border-radius: 17px; background: var(--light); border: 0; transition: width .3s var(--ease), opacity .2s; }
+.lhead.search .find { width: 210px; opacity: 1; padding: 0 14px; }
+.filters { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 0 0 10px 14px; animation: drop .3s var(--ease); }
+.filters .f { width: auto; height: 32px; }
+.filters input.f { width: 58px; }
+.filters .btn.on { background: var(--ink); color: #fff; }
+.rows { flex: 1; padding-bottom: 12px; }
+.row { display: grid; grid-template-columns: 24px minmax(0, 1fr) 42px 42px 38px 40px; gap: 12px; align-items: center; min-height: 42px; padding: 0 14px 0 10px; border-bottom: 1px solid var(--groove); border-radius: 0; cursor: pointer; transition: background .18s, color .18s, border-radius .18s; }
+.row > span { text-align: right; font-variant-numeric: tabular-nums; }
+.row .d, .row small { color: var(--grey); font-size: 13px; }
+.row .t { text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row .t b { font-weight: 600; }
+.row .rp { width: 28px; height: 28px; border-radius: 14px; display: grid; place-items: center; }
+.row:hover { background: #d5d9dc; }
+.row.sel { background: var(--ink); color: #fff; border-radius: 12px; border-color: transparent; }
+.row.sel .d, .row.sel small { color: #c4cad0; }
+.row.missing .t b { text-decoration: line-through; }
+.none { padding: 26px 14px; color: var(--grey); max-width: 46ch; }
+
+#jobs { max-height: 58%; flex: none; }
+.job { display: flex; gap: 14px; align-items: center; padding: 12px 10px 12px 14px; border-radius: 14px; background: var(--light); margin-bottom: 8px; animation: drop .4s var(--ease); }
+.job .burn { width: 46px; height: 46px; flex: none; }
+.job .burn circle { fill: none; stroke: var(--groove); stroke-width: 5; }
+.job .burn .p { stroke: var(--blue); stroke-dasharray: var(--pct, 0) 100; transform: rotate(-90deg); transform-origin: 50% 50%; transition: stroke-dasharray .35s linear; }
+.job .burn .h { fill: var(--ink); stroke: none; }
+.job.indef .burn .p { stroke-dasharray: 22 100; animation: turn 1.1s linear infinite; }
+@keyframes turn { from { transform: rotate(-90deg); } to { transform: rotate(270deg); } }
+.job h3 { font-size: 14px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+.steps { display: flex; align-items: center; gap: 8px; font-size: 12px; margin-top: 7px; color: var(--grey); }
+.steps span { display: flex; align-items: center; gap: 5px; white-space: nowrap; }
+.steps i { flex: 1; min-width: 6px; height: 1px; background: var(--groove); }
+.steps .done, .steps .now, .steps i.done { color: var(--ink); }
+.steps i.done { background: var(--ink); }
+.steps .now { font-weight: 600; }
+.job.error { align-items: flex-start; background: #fff; }
+.job.error .burn { width: 52px; height: 52px; }
+.job.error h3 { font-size: 16px; }
+.job.error p { margin-top: 3px; }
+.job.error .src { font-size: 12px; color: var(--grey); margin-top: 5px; overflow-wrap: anywhere; }
+.job.error .acts:empty { display: none; }
+.job.error .acts { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 10px; }
+
+/* ------------------------------------------------------------ right pane: info, news */
+.pane { padding: 0 14px 20px; animation: drop .35s var(--ease); }
+.phead { display: flex; align-items: center; gap: 6px; min-height: 46px; margin-left: -10px; }
+.pane h2 { font-size: 20px; letter-spacing: -.02em; line-height: 1.2; }
+.pane section { padding: 14px 0; border-top: 1px solid var(--groove); }
+.pane h3 { font-size: 14px; font-weight: 600; margin-bottom: 6px; }
+.facts { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+.facts th, .facts td { text-align: left; padding: 5px 16px 5px 0; font-weight: 400; }
+.facts th, .facts td.none, .facts small { color: var(--grey); font-size: 13px; padding-left: 0; }
+.facts .val { font-weight: 600; }
+.facts .val:hover { text-decoration: underline; text-underline-offset: 3px; }
+.facts td.bad .val { color: var(--blue); text-decoration: underline wavy 1px; text-underline-offset: 3px; }
+.mismatch { margin-top: 8px; color: var(--blue); font-weight: 600; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.chips .btn { background: var(--light); }
+.chips .btn:hover { background: #fff; }
+.tapping { font: 400 26px/1 var(--marker); color: var(--blue); margin: 0 6px; }
+.notes a { cursor: pointer; color: var(--blue); text-decoration: underline; text-underline-offset: 2px; }
+.desc-full { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.55; margin-top: 10px; }
+.newsitem { display: flex; gap: 14px; padding: 14px 0; border-top: 1px solid var(--groove); }
+.newsitem .ic { color: var(--blue); width: 20px; height: 20px; }
+.newsitem h3 { margin: 0; }
+.newsitem p { color: var(--grey); }
+.relnotes { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.55; }
+
+/* ------------------------------------------------------------ empty */
+.blank .shine { opacity: .6; }
+.left .hello { margin-top: 18px; text-align: center; }
+.left .hello h1 { font-size: 21px; letter-spacing: -.02em; margin-bottom: 6px; }
+.left .hello .btn { margin-top: 14px; }
 
 /* ------------------------------------------------------------ overlays */
-.scrim { position: fixed; inset: 0; z-index: 20; background: rgba(5,5,8,.5); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
-.sheet { position: fixed; z-index: 21; top: 10px; right: 10px; bottom: 10px; width: min(380px, 92vw); border-radius: 20px; padding: 20px; overflow-y: auto; transition: transform .25s cubic-bezier(.2,.8,.2,1); background: rgba(24,25,31,.72); }
-.sheet.closed { transform: translateX(calc(100% + 20px)); }
-.sheet h2 { font: 800 20px var(--display); margin: 0; letter-spacing: -0.02em; }
-.field { margin-top: 22px; }
-.field > label { display: block; font-weight: 650; margin-bottom: 7px; }
-.field p { color: var(--ink-3); font-size: 12px; margin: 7px 0 0; }
-.path { background: rgba(255,255,255,.06); border-radius: 10px; padding: 8px 10px; font-size: 12px; color: var(--ink-2); overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
-.seg { display: inline-flex; padding: 3px; border-radius: 11px; background: rgba(255,255,255,.06); }
-.seg button { border: 0; background: none; padding: 5px 16px; border-radius: 8px; color: var(--ink-2); font-weight: 600; }
-.seg button.on { background: var(--glass-hi); color: var(--ink); }
-.kv { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: 12px; color: var(--ink-2); margin-bottom: 10px; }
-.kv span:nth-child(odd) { color: var(--ink-3); }
-
-.modal { position: fixed; z-index: 31; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(420px, 90vw); border-radius: 20px; padding: 20px; background: rgba(28,29,36,.82); }
-.modal h3 { margin: 0 0 6px; font-size: 15px; }
-.modal p { margin: 0 0 18px; color: var(--ink-2); line-height: 1.55; }
-.modal .btns { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
-
-.toasts { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 40; display: flex; flex-direction: column; gap: 6px; align-items: center; }
-.toast { border-radius: 12px; padding: 9px 14px; display: flex; gap: 9px; align-items: center; max-width: 80vw; background: rgba(30,31,38,.82); animation: up .25s ease; }
-@keyframes up { from { transform: translateY(8px); opacity: 0; } }
-
-.dropzone { position: fixed; inset: 12px; z-index: 50; border-radius: 22px; border: 2px dashed rgba(255,181,71,.8); background: rgba(20,14,6,.7); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); display: grid; place-items: center; font: 800 22px var(--display); color: var(--amber); pointer-events: none; }
-
-/* wizard */
+.scrim { position: fixed; inset: 0; z-index: 20; background: #14171a66; }
+.sheet { position: fixed; z-index: 21; inset: 0 0 0 auto; width: min(420px, 92vw); padding: 14px 24px 28px; overflow-y: auto; background: var(--silver); transition: transform .38s var(--ease), visibility .38s; }
+.sheet.closed { transform: translateX(100%); visibility: hidden; }
+.sheet h2 { font-size: 20px; letter-spacing: -.02em; }
+.field { padding: 16px 0; border-top: 1px solid var(--groove); }
+.field > h3 { font-size: 14px; font-weight: 600; margin-bottom: 6px; }
+.field p { color: var(--grey); font-size: 13px; margin-top: 8px; }
+.field .line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.field .btn:not(.dark):not(.blue) { background: var(--light); }
+.path { overflow-wrap: anywhere; margin-bottom: 8px; }
+.meter { height: 6px; border-radius: 3px; background: var(--groove); margin-top: 8px; overflow: hidden; }
+.meter i { display: block; height: 100%; background: var(--blue); transition: width .3s linear; }
+.modal, .tour { background: #fff; border-radius: 18px; padding: 22px; box-shadow: 0 12px 40px #14171a40; }
+.modal { position: fixed; z-index: 31; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(460px, 90vw); }
+.modal h3, .tour h3 { font-size: 18px; line-height: 1.2; letter-spacing: -.01em; margin-bottom: 8px; overflow-wrap: anywhere; }
+.modal p, .tour p { margin-bottom: 16px; }
+.modal .btns { display: flex; gap: 6px; justify-content: flex-end; flex-wrap: wrap; }
+.toasts { position: fixed; right: 20px; bottom: 10px; z-index: 40; display: flex; flex-direction: column; gap: 6px; align-items: flex-end; }
+.toast { padding: 10px 16px; border-radius: 19px; background: var(--ink); color: #fff; font-weight: 600; max-width: 70vw; animation: drop .3s var(--ease); }
+.dropzone { position: fixed; inset: 12px; z-index: 50; border-radius: 24px; background: var(--blue); color: #fff; display: grid; place-items: center; text-align: center; font: 400 44px/1.1 var(--marker); pointer-events: none; }
 .tour-block { position: fixed; inset: 0; z-index: 59; }
-.demo-tag { display: inline-block; font: 650 11px var(--ui); color: var(--amber); background: rgba(255,181,71,.14); border-radius: 6px; padding: 2px 8px; vertical-align: middle; margin-left: 10px; letter-spacing: 0; }
-.tour-hole { position: fixed; z-index: 60; border-radius: 18px; box-shadow: 0 0 0 9999px rgba(4,4,8,.66), 0 0 0 2px rgba(255,181,71,.8), 0 0 40px rgba(255,181,71,.35); transition: all .35s cubic-bezier(.2,.8,.2,1); pointer-events: none; }
-.tour-hole.none { box-shadow: 0 0 0 9999px rgba(4,4,8,.66); width: 0 !important; height: 0 !important; }
-.tour { position: fixed; z-index: 61; width: 340px; border-radius: 20px; padding: 20px; background: rgba(30,31,38,.86); transition: top .35s cubic-bezier(.2,.8,.2,1), left .35s cubic-bezier(.2,.8,.2,1); }
-.tour .step { font-size: 11.5px; color: var(--amber); font-weight: 700; }
-.tour h3 { margin: 6px 0 6px; font: 800 21px/1.15 var(--display); letter-spacing: -0.02em; }
-.tour p { margin: 0; color: var(--ink-2); line-height: 1.55; }
-.tour .pips { display: flex; gap: 5px; margin-top: 16px; }
-.tour .pips i { width: 6px; height: 6px; border-radius: 3px; background: rgba(255,255,255,.2); transition: width .2s; }
-.tour .pips i.on { background: var(--amber); width: 18px; }
-.tour .btns { display: flex; justify-content: space-between; align-items: center; margin-top: 16px; }
-.tour .arrow-down { margin-top: 14px; display: flex; justify-content: center; }
-.tour .arrow-down svg { width: 26px; height: 26px; stroke: var(--amber); fill: none; stroke-width: 2; animation: bob 1.2s ease-in-out infinite; }
-@keyframes bob { 50% { transform: translateY(5px); } }
+.tour-hole { position: fixed; z-index: 60; border-radius: 14px; box-shadow: 0 0 0 9999px #14171a8c, 0 0 0 2px var(--blue); transition: all .38s var(--ease); pointer-events: none; }
+.tour-hole.none { box-shadow: 0 0 0 9999px #14171a8c; width: 0 !important; height: 0 !important; }
+.tour { position: fixed; z-index: 61; width: 350px; transition: top .38s var(--ease), left .38s var(--ease); }
+.tour .btns { display: flex; justify-content: space-between; align-items: center; margin: 0 -8px; }
+.tour .btns .r { display: flex; }
+.tour .step { font-size: 12px; color: var(--grey); margin-bottom: 4px; }
 
-@media (max-width: 860px) { #viewBeat { grid-template-columns: 230px 1fr; } .stat .big { font-size: 42px; } .hero { grid-template-columns: 110px 1fr; } .hero .art { width: 110px; height: 110px; } }
-@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+@media (max-width: 880px) { .main { grid-template-columns: 300px minmax(0, 1fr); gap: 18px; } .row { gap: 8px; grid-template-columns: 24px minmax(0, 1fr) 40px 40px 34px; } .row .d { display: none; } .steps { gap: 5px; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 </style>
 </head>
 <body>
-<div class="ambient"><div class="fallback"></div><div class="layer" id="amb1"></div><div class="layer" id="amb2"></div></div>
-<div class="vignette"></div>
-
 <div class="app">
-  <header class="topbar">
-    <div class="logo"><i></i>BeatGrab</div>
-    <nav class="tabs glass" id="tabs">
-      <button class="tab on" data-view="beat">Beat</button>
-      <button class="tab" data-view="lib">Libreria <span class="n" id="libN"></span></button>
-    </nav>
-    <div class="spacer"></div>
-    <div class="status" id="status"></div>
-    <button class="icon-btn" id="openFolder" title="Apri la cartella dei beat"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></button>
-    <button class="icon-btn" id="openSettings" title="Impostazioni"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
-  </header>
-
-  <section>
-    <form class="linkbar glass" id="linkForm" autocomplete="off">
-      <svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>
-      <input id="url" type="text" spellcheck="false" placeholder="Incolla un link: YouTube, SoundCloud, TikTok, Instagram, file audio…">
-      <button type="button" class="btn" id="paste">Incolla</button>
-      <button type="submit" class="btn primary" id="go">Scarica</button>
+  <header class="top">
+    <div class="logo"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill-rule="evenodd" d="M24 2A22 22 0 1 0 45.6 28.3 5.5 5.5 0 0 1 38.4 22.4 5.5 5.5 0 0 1 36.5 13 5.5 5.5 0 0 1 32 3.5 22 22 0 0 0 24 2zM24 17.5a6.5 6.5 0 1 1 0 13 6.5 6.5 0 0 1 0-13z"/></svg>beatgrab</div>
+    <form class="link" id="linkForm" autocomplete="off">
+      <span data-ic="link"></span>
+      <input id="url" type="text" spellcheck="false" aria-label="Link" placeholder="Incolla un link: YouTube, SoundCloud, TikTok…">
+      <button type="button" class="icon tiny" id="paste" title="Incolla" aria-label="Incolla"><span data-ic="paste"></span></button>
     </form>
-    <div class="hint" id="hint"></div>
-  </section>
-
-  <section class="view on" id="viewBeat">
-    <aside class="rail glass">
-      <h3><span>Recenti</span><a data-goto="lib">Tutta la libreria</a></h3>
-      <div class="scroll" id="rail"></div>
-    </aside>
-    <main class="detail scroll" id="detail"></main>
-  </section>
-
-  <section class="view" id="viewLib">
-    <div class="libbar glass">
-      <input class="field-in" id="libSearch" type="search" placeholder="Cerca titolo o artista">
-      <div class="range">BPM <input class="field-in" id="bpmMin" inputmode="numeric" placeholder="min"> – <input class="field-in" id="bpmMax" inputmode="numeric" placeholder="max"></div>
-      <select class="field-in" id="keySel"></select>
-      <button class="chipbtn" id="compatBtn" title="Mostra i beat in tonalità compatibili (ruota di Camelot) con quello selezionato">Compatibili</button>
-      <select class="field-in" id="sortSel">
-        <option value="new">Più recenti</option>
-        <option value="bpm">BPM</option>
-        <option value="key">Camelot</option>
-        <option value="name">Nome</option>
-      </select>
-      <span class="libcount" id="libCount"></span>
-      <div class="spacer"></div>
-      <button class="btn quiet" id="syncBtn">Aggiorna cartella</button>
-      <button class="btn danger" id="clearAll">Elimina tutto</button>
+    <button type="submit" form="linkForm" class="btn dark" id="go" style="height:42px;border-radius:21px"><span data-ic="down"></span><span>Scarica</span></button>
+    <div class="tools">
+      <button class="icon" id="openFolder" title="Apri la cartella dei beat" aria-label="Apri la cartella dei beat"><span data-ic="folder"></span></button>
+      <button class="icon" id="openNews" title="Novità" aria-label="Novità"><span data-ic="news"></span><i class="dot hidden" id="newsDot"></i></button>
+      <button class="icon" id="openSettings" title="Impostazioni" aria-label="Impostazioni"><span data-ic="gear"></span></button>
     </div>
-    <div class="grid" id="grid"></div>
-  </section>
+  </header>
+  <div role="status"><div id="notice"></div><div id="hint"></div></div>
+  <div class="main">
+    <section class="left scroll" id="left" aria-label="Beat"><div id="beat"></div><div id="match"></div></section>
+    <section class="right">
+      <div id="jobs" class="scroll"></div>
+      <div class="right grow" id="listPane">
+        <div class="lhead" id="lhead">
+          <b id="libCount"></b>
+          <input class="find" id="libSearch" type="text" placeholder="Cerca titolo o artista" aria-label="Cerca titolo o artista">
+          <button class="icon" id="searchBtn" title="Cerca" aria-label="Cerca"><span data-ic="search"></span></button>
+          <button class="icon" id="filterBtn" title="Filtri" aria-label="Filtri"><span data-ic="filter"></span></button>
+        </div>
+        <div class="filters hidden" id="filters">
+          <input class="f" id="bpmMin" inputmode="numeric" placeholder="min" aria-label="BPM min"><input class="f" id="bpmMax" inputmode="numeric" placeholder="max" aria-label="BPM max"><span class="muted">BPM</span>
+          <select class="f" id="keySel" aria-label="Tonalità"></select>
+          <button class="btn small plain" id="compatBtn" title="Mostra i beat in tonalità compatibili (ruota di Camelot) con quello selezionato">Compatibili</button>
+          <select class="f" id="sortSel" aria-label="Ordine"><option value="new">Più recenti</option><option value="bpm">BPM</option><option value="key">Camelot</option><option value="name">Nome</option></select>
+          <button class="icon tiny" id="syncBtn" title="Aggiorna cartella" aria-label="Aggiorna cartella"><span data-ic="retry"></span></button>
+          <button class="icon tiny" id="clearAll" title="Elimina tutto" aria-label="Elimina tutto"><span data-ic="trash"></span></button>
+        </div>
+        <div class="rows scroll" id="rows"></div>
+      </div>
+      <div class="grow scroll hidden" id="pane"></div>
+    </section>
+  </div>
 </div>
 
 <div class="scrim hidden" id="scrim"></div>
-<aside class="sheet glass closed" id="sheet" aria-label="Impostazioni"></aside>
-<div class="modal glass hidden" id="modal" role="dialog" aria-modal="true"></div>
-<div class="toasts" id="toasts"></div>
+<aside class="sheet closed" id="sheet" aria-label="Impostazioni"></aside>
+<div class="modal hidden" id="modal" role="dialog" aria-modal="true"></div>
+<div class="toasts" id="toasts" role="status"></div>
 <div class="dropzone hidden" id="dropzone">Rilascia il link per scaricarlo</div>
 <div class="tour-block hidden" id="tourBlock"></div>
 <div class="tour-hole hidden" id="tourHole"></div>
-<div class="tour glass hidden" id="tour" role="dialog" aria-modal="true"></div>
+<div class="tour hidden" id="tour" role="dialog" aria-modal="true"></div>
 
 <script>
 "use strict";
@@ -406,6 +328,7 @@ const isMediaLink = (s) => isLink(s) && (SITES.some(([re]) => re.test(linkHost(s
 const isWin = () => S.platform === "windows";
 const closeBpm = (a, b) => Math.abs(a - b) <= 1.5;
 const SRC_WORD = { title: "titolo", description: "descrizione", filename: "nome file" };
+const fromWord = (src) => (src === "description" ? "Dalla descrizione" : "Dal " + (SRC_WORD[src] || "testo"));
 function linkify(text) { return esc(text).replace(/(https?:\/\/[^\s<]+)/g, (u) => `<a data-url="${u}">${u}</a>`); }
 function beatName(title) {
   title = title || "";
@@ -498,8 +421,8 @@ const EN = {
   "Copia il link del beat (YouTube, SoundCloud, TikTok, Instagram o un file audio) e premi Incolla. Se ne hai già uno negli appunti te lo propongo io; puoi anche trascinarlo dal browser dentro la finestra.":
     "Copy the beat's link (YouTube, SoundCloud, TikTok, Instagram or an audio file) and press Paste. If there's one on your clipboard already I'll offer it; you can also drag it from the browser into the window.",
   "BPM, tonalità, Camelot": "BPM, key, Camelot",
-  "Per ogni beat li prendo dal titolo e dalla descrizione, dal database online per le canzoni ufficiali, e li controllo analizzando l'audio. Le etichette sotto i numeri dicono da dove arrivano.":
-    "For every beat I read them from the title and description, from an online database for official songs, and check them against the audio. The labels under the numbers say where they came from.",
+  "Per ogni beat li prendo dal titolo e dalla descrizione, dal database online per le canzoni ufficiali, e li controllo analizzando l'audio. Sotto ogni numero c'è scritto da dove arriva.":
+    "For every beat I read them from the title and description, from an online database for official songs, and check them against the audio. Under each number it says where it came from.",
   "Se qualcosa non torna": "If something's off",
   "Un clic su un tempo alternativo, oppure Tap tempo: batti a tempo (anche col tasto T) mentre ascolti l'anteprima.":
     "One click on an alternative tempo, or Tap tempo: tap along (or press T) while the preview plays.",
@@ -509,11 +432,116 @@ const EN = {
   "Trascinalo in FL Studio": "Drag it into FL Studio",
   "Quando hai scelto il beat, prendilo dalla barra in fondo alla finestra e trascinalo nella Playlist o nel Channel Rack.":
     "Once you've picked the beat, grab it from the bar at the bottom of the window and drag it into the Playlist or the Channel Rack.",
+  "Cartella": "Folder", "Ordine": "Sort order", "Incolla un link": "Paste a link",
+  "major": "major", "minor": "minor",
+  "O trascinalo nella finestra. Tutto quello che metti nella cartella dei beat entra in libreria da solo.":
+    "Or drag one into the window. Anything you put in the beats folder joins the library on its own.",
+  "Aggiorna ora": "Update now", "Più tardi": "Later", "Aggiornamenti": "Updates", "Controlla aggiornamenti": "Check for updates", "Controllo…": "Checking…",
+  "Hai l'ultima versione.": "You have the latest version.", "Cosa cambia": "What's new",
+  "Aggiornamento installato. Riavvia FL Studio per usarlo.": "Update installed. Restart FL Studio to use it.",
+  "Si installa da qui: poi basta riavviare FL Studio. Libreria e impostazioni restano come sono.": "It installs from here, then you just restart FL Studio. Your library and settings stay as they are.",
+  "Si installa da qui: Windows ti chiede il permesso una volta, poi basta riavviare FL Studio.": "It installs from here: Windows asks for permission once, then you just restart FL Studio.",
+  "Controllo l'ultima versione…": "Checking the latest version…", "Scarico la nuova versione…": "Downloading the new version…",
+  "Aggiorno il motore…": "Updating the engine…", "Installo il plugin…": "Installing the plugin…",
+  "Aspetta la fine dei download in corso, poi aggiorna.": "Wait for the current downloads to finish, then update.",
+  "Aggiornamento interrotto: riprova.": "The update was interrupted: try again.",
+  "Non riesco a controllare gli aggiornamenti: verifica la connessione.": "I can't check for updates: check your connection.",
+  "L'ultima versione su GitHub non ha un pacchetto per questo computer.": "The latest version on GitHub has no package for this computer.",
+  "Aggiornamento non verificabile: scaricalo dalla pagina di GitHub.": "This update can't be verified: download it from the GitHub page.",
+  "Il file scaricato è danneggiato: riprova.": "The downloaded file is damaged: try again.",
+  "Il pacchetto di aggiornamento è incompleto.": "The update package is incomplete.",
+  "Per aggiornare serve il permesso di Windows: riprova e scegli Sì.": "Updating needs permission from Windows: try again and choose Yes.",
+  "Windows non ha permesso di sostituire il plugin: chiudi FL Studio e riprova.": "Windows didn't allow the plugin to be replaced: close FL Studio and try again.",
+  "Non sono riuscito ad aggiornare il motore: controlla la connessione e riprova.": "I couldn't update the engine: check your connection and try again.",
+  "Login TikTok": "TikTok login", "Non usarlo": "Don't use it", "Scegli il browser": "Choose the browser",
+  "TikTok spesso mostra i video solo a chi ha fatto il login. Se scegli un browser in cui sei già dentro TikTok, il motore usa quella sessione, solo per i link TikTok.":
+    "TikTok often shows videos only to people who are signed in. Pick a browser where you're already signed in to TikTok and the engine uses that session, for TikTok links only.",
+  "Con Chrome, Brave ed Edge il Mac può chiederti la password del portachiavi.": "With Chrome, Brave and Edge your Mac may ask for your keychain password.",
+  "Su Windows funziona solo con Firefox: gli altri browser non lasciano leggere la sessione.": "On Windows this only works with Firefox: other browsers don't let their session be read.",
+  "TikTok da questa connessione mostra i video solo a chi ha fatto il login.": "On this connection TikTok only shows videos to people who are signed in.",
+  "TikTok chiede ancora il login: entra in TikTok dal browser scelto, poi riprova.": "TikTok still asks for a login: sign in to TikTok in the browser you chose, then try again.",
+  "Non riesco a leggere il login TikTok dal browser scelto. Provane un altro nelle impostazioni.": "I can't read the TikTok login from the browser you chose. Try another one in the settings.",
+  "Novità": "What's new",
+  "Filtri": "Filters",
+  "Cerca": "Search",
+  "Dati, correzioni e altro": "Data, corrections and more",
+  "Da controllare": "Check this",
+  "Dati del beat": "Beat data",
+  "Da dove arrivano i valori": "Where the values come from",
+  "Tonalità compatibili": "Compatible keys",
+  "Incolla un link: YouTube, SoundCloud, TikTok…": "Paste a link: YouTube, SoundCloud, TikTok…",
+  "A tempo e in tono": "In time and in key",
+  "Adatta la traccia al progetto, oppure porta il progetto al tempo della traccia.": "Fit the track to the project, or bring the project to the track's tempo.",
+  "Si aggiorna da solo": "It updates itself",
+  "Quando esce una versione nuova la installi da qui. Poi riavvii FL Studio.": "When a new version is out you install it from here, then restart FL Studio.",
+  "TikTok con il tuo login": "TikTok with your login",
+  "Se TikTok chiede l'accesso, BeatGrab usa il browser in cui sei già dentro.": "If TikTok asks you to sign in, BeatGrab uses the browser where you already are.",
+  "Errori che si capiscono": "Errors that make sense",
+  "Ogni errore dice cosa è successo e cosa puoi fare.": "Every error says what happened and what you can do.",
+  "Un CD per ogni beat": "A CD for every beat",
+  "La copertina è stampata sul disco e gira mentre ascolti.": "The cover is printed on the disc and spins while you listen.",
+  "Per questa versione non ci sono note.": "There are no notes for this version.",
+  "Link": "Link",
+  "Audio": "Audio",
+  "BPM e tonalità": "BPM and key",
+  "Apri il link": "Open the link",
+  "TikTok vuole il login": "TikTok wants you signed in",
+  "Questo servizio è protetto": "This service is protected",
+  "Il sito non risponde": "The site isn't responding",
+  "Il contenuto è privato": "This content is private",
+  "C'è un limite di età": "There's an age limit",
+  "Serve un account": "An account is needed",
+  "Il contenuto non c'è più": "The content is gone",
+  "Qui non trovo audio": "There's no audio here",
+  "Splice non ha dato l'audio": "Splice didn't give the audio",
+  "Audio troppo corto": "Audio too short",
+  "Download non riuscito": "Download failed",
+  "Adatta la traccia": "Fit the track",
+  "Adatta il progetto": "Fit the project",
+  "Cosa adattare": "What to fit",
+  "Suona a": "Play at",
+  "scritto da te": "typed by you",
+  "letto dal progetto": "read from the project",
+  "BPM del progetto": "project BPM",
+  "tonalità del progetto": "project key",
+  "Tonalità del progetto": "Project key",
+  "come ora": "as it is",
+  "Adatto la traccia…": "Fitting the track…",
+  "Sto adattando un altro beat…": "Fitting another beat…",
+  "Scrivi i BPM del progetto o scegli la tonalità.": "Type the project's BPM or pick its key.",
+  "È già a tempo e in tono.": "Already in time and in key.",
+  "Originale": "Original",
+  "il tempo del beat": "the beat's tempo",
+  "scrivi in questa": "write in this one",
+  "Il progetto è già a questo tempo.": "The project is already at this tempo.",
+  "Poi in FL Studio: clic destro sul tempo, “Type in value”, incolla.": "Then in FL Studio: right-click the tempo, “Type in value”, paste.",
+  "Per adattare le tracce serve il motore aggiornato.": "Fitting tracks needs the updated engine.",
+  "BPM o tonalità non validi.": "Invalid BPM or key.",
+  "vuoto": "empty",
+  "manca": "missing",
+  "il motore": "the engine",
+  "Il motore installato è di una versione precedente: reinstalla BeatGrab.": "The installed engine is from an earlier version: reinstall BeatGrab.",
+  "Non sono riuscito ad adattare la traccia: riprova.": "I couldn't fit the track: try again.",
+  "A tempo con il progetto": "In time with the project",
+  "Porta la traccia ai BPM e alla tonalità del progetto, oppure il progetto a quelli della traccia. L'originale resta sempre com'è.": "Bring the track to the project's BPM and key, or the project to the track's. The original always stays as it is.",
+  "Per ogni beat li prendo dal titolo e dalla descrizione, dal database online per le canzoni ufficiali, e li controllo analizzando l'audio. Se qualcosa non torna, dai tre puntini lo correggi.": "For every beat I read them from the title and description, from an online database for official songs, and check them against the audio. If something's off, fix it from the three dots.",
   "Salta": "Skip", "Indietro": "Back", "Avanti": "Next", "Mostrami": "Show me", "Inizia": "Start",
   "Beat di esempio": "Sample beat", "Esempio della guida": "Tour example", "Esempio": "Example",
 };
 const EN_PATTERNS = [
-  [/^Dal (titolo|descrizione|nome file|testo)$/, (m) => "From the " + ({ titolo: "title", descrizione: "description", "nome file": "file name", testo: "text" })[m[1]]],
+  [/^([+-]?\d+) semiton[oi](, qualità più bassa)?$/, (m) => `${m[1]} semitone${/^[+-]?1$/.test(m[1]) ? "" : "s"}${m[2] ? ", lower quality" : ""}`],
+  [/^([+-]?\d+)% di velocità$/, (m) => `${m[1]}% speed`],
+  [/^([\d.]+), (metà tempo|tempo doppio)$/, (m) => `${m[1]}, ${m[2] === "metà tempo" ? "half time" : "double time"}`],
+  [/^Porta a (.+)$/, (m) => `Take it to ${m[1]}`],
+  [/^Copia (.+)$/, (m) => `Copy ${m[1]}`],
+  [/^(\d+) beat$/, (m) => `${m[1]} beat${m[1] === "1" ? "" : "s"}`],
+  [/^(.+) ha bloccato il download$/, (m) => `${m[1] === "Il sito" ? "The site" : m[1]} blocked the download`],
+  [/^È uscita la versione ([\d.]+) di BeatGrab\.$/, (m) => `BeatGrab ${m[1]} is out.`],
+  [/^La versione ([\d.]+) è installata: riavvia FL Studio per usarla\.$/, (m) => `Version ${m[1]} is installed: restart FL Studio to use it.`],
+  [/^BeatGrab è aggiornato alla versione ([\d.]+)\.$/, (m) => `BeatGrab has been updated to version ${m[1]}.`],
+  [/^Aggiorna a ([\d.]+)$/, (m) => `Update to ${m[1]}`],
+  [/^Versione ([\d.]+)$/, (m) => `Version ${m[1]}`],
+  [/^Dal(?:la)? (titolo|descrizione|nome file|testo)$/, (m) => "From the " + ({ titolo: "title", descrizione: "description", "nome file": "file name", testo: "text" })[m[1]]],
   [/^Dall'analisi \((\d+)%\)$/, (m) => `From the analysis (${m[1]}%)`],
   [/^Dall'analisi$/, () => "From the analysis"],
   [/^Analisi: (.+)$/, (m) => `Analysis: ${m[1]}`],
@@ -593,55 +621,172 @@ function compatibleCamelots(c) {
   return [`${n}${l}`, `${wrap(n - 1)}${l}`, `${wrap(n + 1)}${l}`, `${n}${l === "A" ? "B" : "A"}`];
 }
 
+/* ============================================================ icons */
+const IC = {
+  link: "M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7", down: "M12 4v11M7 11l5 5 5-5M5 20h14",
+  paste: "M9 4h6v3H9zM15 5h3v15H6V5h3", folder: "M3 6h6l2 2h10v11H3z", gear: "M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4", filter: "M4 7h16M7 12h10M10 17h4",
+  news: "M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z", play: "M7 4l13 8-13 8z", pause: "M8 5v14M16 5v14", x: "M6 6l12 12M18 6L6 18", check: "M5 12l5 5 9-10",
+  retry: "M20 11a8 8 0 1 0-2 6M20 5v6h-6", user: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8M4 21c1-5 4-6 8-6s7 1 8 6", search: "M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14M16 16l5 5",
+  lock: "M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3", ext: "M14 4h6v6M20 4l-9 9M18 14v6H4V6h6", trash: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13", more: "M5 11.2a.8.8 0 1 0 .01 0M12 11.2a.8.8 0 1 0 .01 0M19 11.2a.8.8 0 1 0 .01 0",
+  wave: "M3 12h2M7 8v8M11 4v16M15 8v8M19 11v2", back: "M15 5l-7 7 7 7", to: "M4 12h15M14 7l5 5-5 5", swap: "M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4",
+  sync: "M4 12a8 8 0 0 1 14-5l2 2M20 4v5h-5M20 12a8 8 0 0 1-14 5l-2-2M4 20v-5h5", edit: "M4 20l1-4L16 5l3 3L8 19zM14 7l3 3", copy: "M9 9h11v11H9zM5 15H4V4h11v1", tap: "M12 21V10M8 13l4-4 4 4M5 5h14",
+  disc: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18M12 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4", log: "M8 7l-5 5 5 5M16 7l5 5-5 5",
+};
+const ic = (n, cls = "") => `<svg class="ic ${cls} ${n === "play" ? "fill" : ""}" viewBox="0 0 24 24" aria-hidden="true"><path d="${IC[n]}"/></svg>`;
+document.querySelectorAll("[data-ic]").forEach((el) => { el.outerHTML = ic(el.dataset.ic); });
+
 /* ============================================================ state */
 let S = { jobs: [], history: [], settings: {}, setup: { ok: true }, preview: {} };
-let view = "beat";
+let pane = "list";                       // right side: list, info (one beat's data) or news
 let showFullDesc = false;
 let lastClipboard = "", dismissedClip = "";
 let taps = [];
+let matchMode = "track", typedBpm = null, fullTime = false; // typedBpm: project tempo written by hand
 const lib = { q: "", min: "", max: "", key: "", compat: false, sort: "new" };
 
 on("state", (st) => { S = st; render(); });
 on("job", (job) => updateJob(job));
-on("preview", (p) => { S.preview = p; drawWave(); updatePlayer(); updateCardPlay(); });
+on("preview", (p) => { S.preview = p; previewChanged(); });
+on("update", (u) => { S.update = u; renderUpdate(); });
+on("host", (bpm) => { S.hostBpm = bpm; renderMatch(); });
 on("toast", (t) => toast(t.text, t.kind));
+
+/* Replaces an element's content only when it changed, so nothing flickers or loses focus. */
+const drawn = new Map();
+function put(sel, html) {
+  if (drawn.get(sel) === html) return false;
+  drawn.set(sel, html); $(sel).innerHTML = html; return true;
+}
 
 /* ============================================================ render */
 function render() {
-  renderStatus();
-  $("#libN").textContent = (S.history || []).length || "";
-  renderRail();
-  if (view === "beat") renderDetail(); else renderGrid();
-  renderAmbient();
+  renderJobs(); renderBeat(); renderMatch(); renderRows(); renderPane(); renderUpdate(); previewChanged();
   if (!$("#sheet").classList.contains("closed")) renderSettings();
 }
-
-function renderStatus() {
-  let cls = "", text = "";
-  const analyzing = (S.jobs || []).filter((j) => j.kind === "analyze").length;
-  if (!S.setup || !S.setup.ok) { cls = "warn"; text = "Motore non installato"; }
-  else if (S.engineBusy) { cls = "busy"; text = S.engineMessage || "Controllo del motore…"; }
-  else if (analyzing) { cls = "busy"; text = `Analizzo la cartella (${analyzing})`; }
-  else if (S.engine && S.engine.ok) { cls = "ok"; text = "Pronto"; }
-  else { cls = "warn"; text = S.engineMessage || "Motore non raggiungibile"; }
-  $("#status").innerHTML = `<span class="dot ${cls}"></span>${esc(text)}`;
+function setPane(p) { pane = p; renderPane(); }
+function renderPane() {
+  if (pane === "info" && !selected()) pane = "list";
+  $("#listPane").classList.toggle("hidden", pane !== "list");
+  $("#pane").classList.toggle("hidden", pane === "list");
+  $("#jobs").classList.toggle("hidden", pane !== "list");
+  $("#openNews").classList.toggle("on", pane === "news");
+  if (pane === "info") put("#pane", infoHtml(selected()));
+  else if (pane === "news") put("#pane", newsHtml());
+  else put("#pane", "");
 }
 
-let ambientUrl = null, ambientFlip = false;
-function renderAmbient() {
-  const e = selected();
-  const url = e && e.thumbnail ? e.thumbnail : null;
-  if (url === ambientUrl) return;
-  ambientUrl = url;
-  const a = $("#amb1"), b = $("#amb2");
-  const [show, hide] = ambientFlip ? [a, b] : [b, a];
-  ambientFlip = !ambientFlip;
-  if (url) { show.style.backgroundImage = `url("${url}")`; show.classList.add("on"); }
-  else show.classList.remove("on");
-  hide.classList.remove("on");
+/* ------------------------------------------------------------ updates + news */
+const NEWS = [
+  ["swap", "A tempo e in tono", "Adatta la traccia al progetto, oppure porta il progetto al tempo della traccia."],
+  ["sync", "Si aggiorna da solo", "Quando esce una versione nuova la installi da qui. Poi riavvii FL Studio."],
+  ["user", "TikTok con il tuo login", "Se TikTok chiede l'accesso, BeatGrab usa il browser in cui sei già dentro."],
+  ["lock", "Errori che si capiscono", "Ogni errore dice cosa è successo e cosa puoi fare."],
+  ["disc", "Un CD per ogni beat", "La copertina è stampata sul disco e gira mentre ascolti."],
+];
+function newsHtml() {
+  const u = S.update || {};
+  const head = `<div class="phead"><button class="icon" data-pane="list" title="Indietro" aria-label="Indietro">${ic("back")}</button>`;
+  const next = u.available || u.installing || u.restart ? `<section><h3>${esc("Versione " + u.version)}</h3>
+    ${u.notes ? `<div class="relnotes sel-text">${linkify(u.notes.replace(/^#+\s*/gm, "").replace(/\*\*/g, "").replace(/^\s*[*-]\s+/gm, "• "))}</div>` : `<p class="muted">Per questa versione non ci sono note.</p>`}
+    <div style="margin-top:12px" class="updateBox">${updateBoxHtml()}</div></section>` : "";
+  return `<div class="pane">${head}<h2>Novità</h2></div>${next}
+    <section style="padding-bottom:0"><h3 style="margin-bottom:10px">${esc("Versione " + (u.current || ""))}</h3></section>
+    ${NEWS.map(([i, t, x]) => `<div class="newsitem">${ic(i)}<div><h3>${t}</h3><p>${x}</p></div></div>`).join("")}</div>`;
+}
+function renderUpdate() {
+  const u = S.update || {}, quiet = u.dismissed === u.version;
+  $("#newsDot").classList.toggle("hidden", !(u.justUpdated || (u.available && quiet)));
+  let html = "";
+  const b = (act, label, cls = "") => `<button class="btn small ${cls}" data-act="${act}">${label}</button>`;
+  if (u.installing) html = `<b class="grow">${esc(u.label || "Aggiornamento…")}</b>`;
+  else if (u.restart) html = `<b class="grow">${esc(`La versione ${u.version} è installata: riavvia FL Studio per usarla.`)}</b>`;
+  else if (u.available && (u.error || !quiet)) html = `<b class="grow">${esc(u.error || `È uscita la versione ${u.version} di BeatGrab.`)}</b>${b("news", "Cosa cambia")}${b("appupdate", u.error ? "Riprova" : "Aggiorna ora", "white")}${b("noticeoff", "Più tardi")}`;
+  else if (u.justUpdated) html = `<b class="grow">${esc(`BeatGrab è aggiornato alla versione ${u.current}.`)}</b>${b("news", "Cosa cambia", "white")}${b("noticeoff", "Chiudi")}`;
+  put("#notice", html ? `<div class="bar new">${html}</div>` : "");
+  if (html) $("#notice .bar").style.setProperty("--pct", (u.installing ? Math.max(0, Number(u.pct) || 0) : 0) + "%");
+  document.querySelectorAll(".updateBox").forEach((el) => { const h = updateBoxHtml(); if (el.dataset.raw !== h) { el.dataset.raw = h; el.innerHTML = h; } });
+}
+function updateBoxHtml() {
+  const u = S.update || {}, err = u.error ? `<p>${esc(u.error)}</p>` : "";
+  if (u.installing) return `<div>${esc(u.label || "Aggiornamento…")}</div><div class="meter"><i style="width:${Math.max(0, Number(u.pct) || 0)}%"></i></div>`;
+  if (u.restart) return `<div>Aggiornamento installato. Riavvia FL Studio per usarlo.</div>`;
+  if (u.available) return `<button class="btn blue" data-act="appupdate">${ic("sync")}<span>${esc("Aggiorna a " + u.version)}</span></button>${err}
+    <p class="muted" style="margin-top:8px">${isWin() ? "Si installa da qui: Windows ti chiede il permesso una volta, poi basta riavviare FL Studio." : "Si installa da qui: poi basta riavviare FL Studio. Libreria e impostazioni restano come sono."}</p>`;
+  return `<div class="line"><span class="grow">${esc("Versione " + (u.current || "–"))}</span><button class="btn small" id="checkUpdate" ${u.checking ? "disabled" : ""}>${u.checking ? "Controllo…" : "Controlla aggiornamenti"}</button></div>
+    ${err || (u.version && !u.checking ? `<p>Hai l'ultima versione.</p>` : "")}`;
 }
 
-let tourDemo = null;
+/* ------------------------------------------------------------ downloads */
+const STEPS = [["link", "Link"], ["down", "Audio"], ["wave", "BPM e tonalità"], ["check", "Pronto"]];
+const STAGE = { downloading: 1, converting: 1, analyzing: 2, analyzing_key: 2 };
+function stepsHtml(j) {
+  if (j.status === "queued") return `<div class="steps">In coda</div>`;
+  const cur = STAGE[j.stage] || 0;
+  return `<div class="steps">${STEPS.map(([i, l], n) => `<span class="${n < cur ? "done" : n === cur ? "now" : ""}">${ic(n < cur ? "check" : i, "s")}<span>${l}</span>${n === 1 && cur === 1 ? `<span>${num(j.pct) || 0}%</span>` : ""}</span>${n < 3 ? `<i class="${n < cur ? "done" : ""}"></i>` : ""}`).join("")}</div>`;
+}
+const BURN = `<svg class="burn" viewBox="0 0 46 46" aria-hidden="true"><circle cx="23" cy="23" r="19"/><circle class="p" cx="23" cy="23" r="19" pathLength="100"/><circle class="h" cx="23" cy="23" r="4.5"/></svg>`;
+const BROKEN = `<svg class="burn" viewBox="0 0 46 46" aria-hidden="true"><circle cx="23" cy="23" r="19"/><circle class="h" cx="23" cy="23" r="4.5"/><path d="M28 21l6-4 1 5 8-5M19 27l-5 3 1 4-6 3" fill="none" stroke="#14171a" stroke-width="2" stroke-linejoin="round"/></svg>`;
+const shortUrl = (u) => (u || "").replace(/^https?:\/\/(www\.)?/i, "");
+/* What went wrong, in a few words, and the way out. The full reason is the engine's own sentence. */
+function errorInfo(j) {
+  const m = j.error || "", h = linkHost(j.url), site = siteName(j.url) || "Il sito";
+  const web = `<button class="btn small" data-url="${esc(j.url)}">${ic("ext", "s")}<span>Apri il link</span></button>`;
+  const engine = `<button class="btn small dark" data-act="fixengine">${ic("sync", "s")}<span>Aggiorna motore</span></button>`;
+  if (j.errorCode === "tiktok_login") return ["TikTok vuole il login", `<button class="btn small blue" data-act="tiktok">${ic("user", "s")}<span>Scegli il browser</span></button>`, true];
+  if (/protetti \(DRM\)/.test(m)) return ["Questo servizio è protetto", "", false];
+  if (/ha bloccato il download/.test(m)) return [`${site} ha bloccato il download`, engine, true];
+  if (/raggiungere il sito/.test(m)) return ["Il sito non risponde", "", true];
+  if (/privato/.test(m)) return ["Il contenuto è privato", web, false];
+  if (/limite di età/.test(m)) return ["C'è un limite di età", web, false];
+  if (/richiede il login/.test(m)) return ["Serve un account", web, false];
+  if (/non disponibile/.test(m)) return ["Il contenuto non c'è più", web, false];
+  if (/non è supportato|non c'è audio|Playlist vuota/.test(m)) return ["Qui non trovo audio", web, false];
+  if (/splice/i.test(m) || /splice\.com$/.test(h)) return ["Splice non ha dato l'audio", web, true];
+  if (/troppo corto/.test(m)) return ["Audio troppo corto", "", false];
+  return ["Download non riuscito", `<button class="btn small" id="openLog">${ic("log", "s")}<span>Apri log</span></button>`, true];
+}
+function jobHtml(j) {
+  if (j.status === "error") {
+    const [title, act, retry] = errorInfo(j);
+    return `<div class="job error" data-job="${esc(j.id)}">${BROKEN}<div class="grow"><h3>${esc(title)}</h3><p>${esc(j.error || "Errore")}</p>
+      <div class="src sel-text">${esc(j.url ? shortUrl(j.url) : j.title)}</div>
+      <div class="acts">${act}${retry ? `<button class="btn small" data-retry="${esc(j.id)}">${ic("retry", "s")}<span>Riprova</span></button>` : ""}</div></div>
+      <button class="icon tiny" data-dismiss="${esc(j.id)}" title="Chiudi" aria-label="Chiudi">${ic("x")}</button></div>`;
+  }
+  // until the title arrives the card shows the link itself, never a generic "loading"
+  return `<div class="job ${j.stage === "downloading" ? "" : "indef"}" data-job="${esc(j.id)}">${BURN}<div class="grow"><h3>${esc(j.title || shortUrl(j.url))}</h3><div class="st">${stepsHtml(j)}</div></div>
+    <button class="icon tiny" data-dismiss="${esc(j.id)}" title="Annulla" aria-label="Annulla">${ic("x")}</button></div>`;
+}
+/* Percentages are patched in place: rebuilding the card would restart its animation. */
+const jobShape = (j) => [j.id, j.status, j.title, j.error].join("|");
+function renderJobs() {
+  const jobs = S.jobs || [], down = jobs.filter((j) => j.kind !== "analyze" || j.status === "error"), scan = jobs.filter((j) => j.kind === "analyze" && j.status !== "error");
+  const cur = scan.find((j) => j.status === "running") || scan[0];
+  const shape = down.map(jobShape).join("\n") + "#" + (scan.length ? scan.length + cur.id : "") + LANG;
+  if (drawn.get("#jobs") !== shape) {
+    drawn.set("#jobs", shape);
+    $("#jobs").innerHTML = down.map(jobHtml).join("") + (scan.length ? `<div class="job indef">${BURN}<div class="grow"><h3>${esc(cur.title)}</h3><div class="steps"><span>${esc(`Analisi della cartella: ${scan.length} file`)}</span></div></div></div>` : "");
+  }
+  down.forEach(patchJob);
+}
+function patchJob(j) {
+  const el = document.querySelector(`[data-job="${CSS.escape(j.id)}"]`), st = el && $(".st", el);
+  if (!st) return;
+  el.classList.toggle("indef", j.stage !== "downloading" && j.status !== "queued");
+  el.style.setProperty("--pct", num(j.pct) || 0);
+  const h = stepsHtml(j);
+  if (st.dataset.raw !== h) { st.dataset.raw = h; st.innerHTML = h; }
+}
+function updateJob(job) {
+  const i = (S.jobs || []).findIndex((j) => j.id === job.id);
+  if (i < 0) return;
+  Object.assign(S.jobs[i], job);
+  renderJobs();
+}
+
+/* ------------------------------------------------------------ the disc */
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
+let tourDemo = null, shownId = null;
 function selected() { return tourDemo || (S.history || []).find((e) => e.id === S.selectedId); }
 function demoEntry() {
   const k = keyFromName("Am");
@@ -650,135 +795,114 @@ function demoEntry() {
     text: { bpm: 140, bpm_source: "title", key: k, key_source: "description" },
     analysis: { bpm: 140, bpm_candidates: [{ bpm: 70 }, { bpm: 93.3 }], key: Object.assign({}, k, { confidence: 0.82 }), duration: 150, peaks } };
 }
-
-/* ------------------------------------------------------------ rail + jobs */
-function coverHtml(e, cls = "cover") {
-  return e.thumbnail ? `<img class="${cls}" src="${esc(e.thumbnail)}" alt="" loading="lazy">` : `<div class="${cls} ph">${esc(initials(e.title))}</div>`;
+const RIM = `<svg class="rim" viewBox="0 0 300 300" aria-hidden="true"><circle cx="150" cy="150" r="145" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="6"/><circle cx="150" cy="150" r="46" fill="#d5dadd" fill-opacity=".92" stroke="#8b939a" stroke-width="1.5"/><circle cx="150" cy="150" r="33" fill="none" stroke="#a4abb1"/><circle cx="150" cy="150" r="20" fill="#c9ced2" stroke="#8b939a" stroke-width="1.5"/></svg>`;
+function discHtml(e, top, bottom) {
+  const inner = `<span class="plate">${e && e.thumbnail ? `<img src="${esc(e.thumbnail)}" alt="" draggable="false">` : ""}<span class="ink t">${esc(top)}</span><span class="ink b">${esc(bottom)}</span></span><span class="shine"></span>${RIM}`;
+  return e ? `<button class="disc ${e.thumbnail ? "cover" : ""}" id="disc" aria-label="Ascolta">${inner}</button>` : `<div class="disc blank" id="disc" aria-hidden="true">${inner}</div>`;
 }
-function jobsHtml() {
-  const jobs = S.jobs || [];
-  const downloads = jobs.filter((j) => j.kind !== "analyze");
-  const analyses = jobs.filter((j) => j.kind === "analyze");
-  let html = downloads.map(jobHtml).join("");
-  if (analyses.length) {
-    const cur = analyses.find((j) => j.status === "running");
-    html += `<div class="job"><div class="row1"><div class="nm">Analisi della cartella: ${analyses.length} file</div></div>
-      <div class="sub">${esc(cur ? beatName(cur.title) + ": " + trText(cur.label || "") : "In coda")}</div><div class="bar indef"><i></i></div></div>`;
-  }
-  return html;
-}
-function jobHtml(j) {
-  const err = j.status === "error";
-  const title = j.title ? beatName(j.title) : (j.status === "queued" ? "In coda" : "Leggo il video…");
-  const tx = j.text || {};
-  const early = tx.bpm || tx.key ? ` · ${[tx.bpm ? fmtBpm(tx.bpm) + " BPM" : "", tx.key ? tx.key.key : ""].filter(Boolean).join(" ")}` : "";
-  const indef = !err && j.stage !== "downloading";
-  return `
-    <div class="job ${err ? "error" : ""}" data-job="${esc(j.id)}">
-      <div class="row1"><div class="nm">${esc(title)}</div>
-        ${err ? `<button class="x" data-retry="${esc(j.id)}" title="Riprova">↻</button>` : ""}
-        <button class="x" data-dismiss="${esc(j.id)}" title="${err ? "Chiudi" : "Annulla"}">✕</button></div>
-      <div class="sub">${err ? esc(j.error || "Errore") : esc((j.label || "") + early)}</div>
-      ${err ? "" : `<div class="bar ${indef ? "indef" : ""}"><i style="width:${num(j.pct) || 0}%"></i></div>`}
-    </div>`;
-}
-function updateJob(job) {
-  const i = (S.jobs || []).findIndex((j) => j.id === job.id);
-  if (i >= 0) S.jobs[i] = Object.assign(S.jobs[i], job);
-  const el = document.querySelector(`[data-job="${CSS.escape(job.id)}"]`);
-  if (el && job.kind !== "analyze") el.outerHTML = jobHtml(S.jobs[i] || job);
-  else renderRail();
-}
-function renderRail() {
-  const hist = (S.history || []).slice(0, 40);
-  $("#rail").innerHTML = jobsHtml() + (hist.length ? hist.map((e) => `
-    <div class="item ${e.id === S.selectedId ? "sel" : ""} ${e.missing ? "missing" : ""}" data-id="${esc(e.id)}" tabindex="0" role="button" title="${esc(e.title)}">
-      ${coverHtml(e)}
-      <div class="t"><div class="nm">${esc(beatName(e.title))}</div><div class="sub">${esc(e.missing ? "File mancante" : (e.uploader || (e.local ? "Dalla cartella" : "")))}</div></div>
-      <div class="meta"><b>${esc(fmtBpm(e.bpm))}</b><span>${esc(e.key ? e.key.key : "")}</span></div>
-    </div>`).join("") : (S.jobs || []).length ? "" : `<p style="color:var(--ink-3);padding:6px 10px;font-size:12px">Qui compaiono i beat che scarichi.</p>`);
-}
-
-/* ------------------------------------------------------------ detail */
-function renderDetail() {
-  const d = $("#detail");
-  if (!S.setup || !S.setup.ok) { d.innerHTML = setupHtml(); return; }
+function renderBeat() {
   const e = selected();
-  if (!e) { d.innerHTML = emptyHtml(); return; }
-  const an = e.analysis || {}, k = e.key || {};
-  const v = verdict(e);
-  const note = (k.key || "").replace(/m$/, "");
+  if (!S.setup || !S.setup.ok) { put("#beat", setupHtml()); fitInk(); shownId = null; return; }
+  if (!e) { put("#beat", emptyHtml()); fitInk(); shownId = null; return; }
+  const an = e.analysis || {}, k = e.key || {}, bad = /class="mismatch"/.test(verdict(e).html) && !(e.bpmUser && e.keyUser);
   const by = [trText(e.uploader || (e.local ? "Dalla tua cartella" : "")), an.duration ? fmtTime(an.duration) : ""].filter(Boolean).join(", ");
-  d.innerHTML = `
-    <div class="hero">
-      ${e.thumbnail ? `<img class="art" src="${esc(e.thumbnail)}" alt="">` : `<div class="art ph">${esc(initials(e.title))}</div>`}
-      <div style="min-width:0">
-        <h1 title="${esc(e.title)}">${esc(beatName(e.title))}${e.demo ? `<span class="demo-tag">Esempio</span>` : ""}</h1>
-        <div class="by">${esc(by)}</div>
-        ${e.title !== beatName(e.title) ? `<div class="yt">${esc(e.title)}</div>` : ""}
-        <div class="actions">
-          ${e.url ? `<button class="btn" data-act="youtube">${siteName(e.url) ? "Apri su " + esc(siteName(e.url)) : "Apri la pagina originale"}</button>` : ""}
-          <button class="btn" data-act="reveal">${isWin() ? "Mostra nella cartella" : "Mostra nel Finder"}</button>
-          <button class="btn quiet danger" data-act="remove">Rimuovi</button>
-        </div>
-      </div>
-    </div>
-
-    <div class="stats" id="stats">
-      <div class="stat glass">
-        <div class="lbl">Tempo <button class="copy" data-copy="${esc(fmtBpm(e.bpm))}">Copia</button></div>
-        <div class="big">${esc(fmtBpm(e.bpm) || "–")}<small>BPM</small></div>
-        <div class="src">${sourceOfBpm(e)}</div>
-      </div>
-      <div class="stat glass">
-        <div class="lbl">Tonalità <button class="copy" data-copy="${esc(k.key || "")}">Copia</button></div>
-        <div class="big">${esc(note[0] || "–")}${note.length > 1 ? `<sup>${esc(note.slice(1).replace("#", "♯").replace("b", "♭"))}</sup>` : ""}<small>${k.key ? (k.minor ? "minor" : "major") : ""}</small></div>
-        <div class="src">${sourceOfKey(e)}</div>
-      </div>
-      <div class="stat glass">
-        <div class="lbl">Camelot</div>
-        <div class="big">${esc(k.camelot || "–")}</div>
-        <div class="compat" title="Tonalità compatibili: aprile in libreria">${compatibleCamelots(k.camelot).slice(1).map((c) => `<button data-compat="${c}">${c}</button>`).join("")}</div>
-      </div>
-    </div>
-
-    <div class="panel glass" id="sources">
-      ${v.html}
-      ${fixHtml(e)}
-    </div>
-
-    <div class="panel glass player">
-      <button class="play" id="play" aria-label="Ascolta"></button>
-      <canvas class="wave" id="wave"></canvas>
-      <div class="time" id="time"></div>
-    </div>
-
-    ${notesHtml(e)}`;
-  updatePlayer();
+  const v = (x) => (x ? `<button class="v" data-copy="${esc(x)}" title="Copia">${esc(x)}</button>` : "");
+  const fresh = put("#beat", `${discHtml(e, beatName(e.title), [fmtBpm(e.bpm), k.key].filter(Boolean).join(" "))}
+    <div class="name"><div class="grow"><h1 title="${esc(e.title)}">${esc(beatName(e.title))}</h1><div class="muted">${esc(by)}</div></div>
+      <button class="icon" data-pane="info" title="Dati, correzioni e altro" aria-label="Dati, correzioni e altro">${ic("more")}</button></div>
+    <div class="vals" id="stats">${v(fmtBpm(e.bpm))}${v(k.key)}${v(k.camelot)}<span class="grow"></span>${bad ? `<button class="btn small plain warn" data-pane="info">${ic("edit", "s")}<span>Da controllare</span></button>` : ""}</div>
+    <div class="player"><button class="play" id="play" aria-label="Ascolta">${ic("play")}</button><canvas class="wave" id="wave"></canvas><div class="time" id="time"></div></div>`);
+  if (!fresh) return;
+  fitInk();
+  if (e.id !== shownId) {
+    if (shownId !== null) $("#disc").classList.add("in");
+    $("#left").scrollTop = 0; growWave(); fullTime = false; typedBpm = S.hostBpm ? null : typedBpm;
+  }
+  shownId = e.id;
   requestAnimationFrame(drawWave);
 }
-
-function srcBadges(list) { return list.map(([cls, txt]) => `<span class="badge ${cls}">${esc(txt)}</span>`).join(""); }
-function sourceOfBpm(e) {
-  const t = e.text || {}, db = e.db || {}, an = e.analysis || {}, cur = num(e.bpm);
-  const out = [];
-  if (e.bpmUser) out.push(["man", "Scelto da te"]);
-  else if (t.bpm && closeBpm(num(t.bpm), cur)) out.push(["", "Dal " + (SRC_WORD[t.bpm_source] || "testo")]);
-  else if (db.found && db.bpm && closeBpm(num(db.bpm), cur)) out.push(["", "Dal database"]);
-  else out.push(["", "Dall'analisi audio"]);
-  if (an.bpm && !e.bpmUser && (t.bpm || db.found)) out.push(closeBpm(num(an.bpm), cur) ? ["ok", "Analisi d'accordo"] : ["warn", `Analisi: ${fmtBpm(an.bpm)}`]);
-  return srcBadges(out);
+/* Handwriting shrinks until the title fits on the disc. */
+function fitInk() {
+  document.querySelectorAll(".ink").forEach((el) => {
+    el.style.fontSize = "";
+    let px = parseFloat(getComputedStyle(el).fontSize);
+    while (px > 11 && el.scrollWidth > el.clientWidth) el.style.fontSize = (px -= 1) + "px";
+  });
 }
-function sourceOfKey(e) {
-  const t = e.text || {}, db = e.db || {}, ak = (e.analysis || {}).key, k = e.key || {};
-  const same = (a, b) => a && b && a.pc === b.pc && !!a.minor === !!b.minor;
-  const out = [];
-  if (e.keyUser) out.push(["man", "Scelta da te"]);
-  else if (same(t.key, k)) out.push(["", "Dal " + (SRC_WORD[t.key_source] || "testo")]);
-  else if (db.found && same(db.key, k)) out.push(["", "Dal database"]);
-  else out.push(["", `Dall'analisi${ak && ak.confidence ? ` (${Math.round(ak.confidence * 100)}%)` : ""}`]);
-  if (ak && !e.keyUser && (t.key || (db.found && db.key))) out.push(same(ak, k) ? ["ok", "Analisi d'accordo"] : ["warn", `Analisi: ${ak.key}`]);
-  return srcBadges(out);
+function emptyHtml() {
+  return `${discHtml(null, "vuoto", "700 MB")}<div class="hello"><h1>Incolla un link</h1><p class="muted">O trascinalo nella finestra. Tutto quello che metti nella cartella dei beat entra in libreria da solo.</p></div>`;
+}
+function setupHtml() {
+  const f = isWin() ? "Install BeatGrab.bat" : "Install BeatGrab.command";
+  return `${discHtml(null, "manca", "il motore")}<div class="hello"><h1>Manca il motore di download</h1><p class="muted">${LANG === "en"
+    ? `It only needs installing once: in the BeatGrab folder you downloaded, double-click <b>${f}</b>.`
+    : `Va installato una volta sola: nella cartella di BeatGrab che hai scaricato fai doppio clic su <b>${f}</b>.`}</p><button class="btn dark" id="recheck">Controlla di nuovo</button></div>`;
+}
+
+/* ------------------------------------------------------------ match */
+const projectBpm = () => typedBpm || num(S.hostBpm) || null;
+function matchPlan(e) {
+  const from = num(e.bpm), to = projectBpm(), k = e.key && e.key.pc !== undefined ? e.key : null, pk = keyFromName(S.projectKey);
+  let rate = from && to ? to / from : 1, semis = 0;
+  while (rate > Math.SQRT2) rate /= 2;          // half and double time already sit in sync
+  while (rate < Math.SQRT1_2) rate *= 2;
+  const near = from ? Math.round(from * rate * 100) / 100 : null, folded = !!(from && to && Math.abs(near - to) > .5);
+  if (folded && fullTime) rate = to / from;     // unless the exact project tempo is wanted
+  if (k && pk) {
+    // a minor beat in a major project (or the reverse) goes to the relative key
+    const goal = !!k.minor === !!pk.minor ? pk.pc : relativeOf(pk).pc;
+    semis = (goal - k.pc + 12) % 12; if (semis > 6) semis -= 12;
+  }
+  const bpm = from ? Math.round(from * rate * 100) / 100 : null;
+  return { from, to, bpm, near, folded, rate, semis, key: k ? keyFromName(PCS[(k.pc + semis + 12) % 12] + (k.minor ? "m" : "")) : null, needed: Math.abs(rate - 1) > .0005 || semis !== 0 };
+}
+function renderMatch() {
+  const e = selected();
+  if (!e || !S.setup || !S.setup.ok) return put("#match", "");
+  const box = document.activeElement;
+  if (box && box.id === "projBpm" && document.hasFocus() && box.dataset.dirty) return;   // never overwrite what's being typed
+  const p = matchPlan(e), host = num(S.hostBpm), m = e.match, st = S.match || {};
+  const tabs = `<div class="seg" role="group" aria-label="Cosa adattare"><button data-mode="track" class="${matchMode === "track" ? "on" : ""}" aria-pressed="${matchMode === "track"}">${ic("wave", "s")}<span>Adatta la traccia</span></button><button data-mode="proj" class="${matchMode === "proj" ? "on" : ""}" aria-pressed="${matchMode === "proj"}">${ic("gear", "s")}<span>Adatta il progetto</span></button></div>`;
+  let body;
+  if (matchMode === "track") {
+    const mine = m && Math.abs(num(m.bpm) - p.bpm) < .01 && Number(m.semitones) === p.semis;
+    const busy = st.running, here = st.id === e.id;
+    const noteB = p.folded ? `${p.rate > 1 ? "+" : ""}${Math.round((p.rate - 1) * 100)}% di velocità` : typedBpm ? "scritto da te" : host ? "letto dal progetto" : "BPM del progetto";
+    const noteK = !S.projectKey ? "tonalità del progetto" : (p.semis > 0 ? "+" : "") + p.semis + (Math.abs(p.semis) === 1 ? " semitono" : " semitoni") + (Math.abs(p.semis) > 3 ? ", qualità più bassa" : "");
+    const keys = PCS.flatMap((n) => [n + "m", n]).map((n) => `<option value="${n}" ${S.projectKey === n ? "selected" : ""}>${n}</option>`).join("");
+    let go;
+    if (busy) go = `<button class="btn dark" disabled>${ic("sync")}<span>${here ? "Adatto la traccia…" : "Sto adattando un altro beat…"}</span></button>`;
+    else if (!p.to && !S.projectKey) go = `<p style="margin:0">Scrivi i BPM del progetto o scegli la tonalità.</p>`;
+    else if (!p.needed) go = `<p style="margin:0">È già a tempo e in tono.</p>`;
+    else if (mine) go = `<div class="seg" role="group"><button data-ver="0" class="${m.on ? "" : "on"}">Originale</button><button data-ver="1" class="${m.on ? "on" : ""}">${ic("check", "s")}<span>${esc([fmtBpm(m.bpm), (m.key || {}).key].filter(Boolean).join(", "))}</span></button></div>`;
+    else go = `<button class="btn dark" data-act="match" ${e.missing || e.demo ? "disabled" : ""}>${ic("swap")}<span>${esc("Porta a " + [fmtBpm(p.bpm), p.key && p.key.key].filter(Boolean).join(", "))}</span></button>${m && m.on ? `<button class="btn plain" data-ver="0">${ic("retry", "s")}<span>Originale</span></button>` : ""}`;
+    const err = here && st.error && !busy ? `<p class="err">${esc(st.error)}</p>${st.code === "engine_outdated" ? `<button class="btn small dark" data-act="fixengine" style="margin-top:6px" ${S.engineBusy ? "disabled" : ""}>${ic("sync", "s")}<span>${S.engineBusy ? "Aggiornamento…" : "Aggiorna motore"}</span></button>` : `<button class="btn small" data-act="match" style="margin-top:6px">${ic("retry", "s")}<span>Riprova</span></button>`}` : "";
+    body = `<div class="mrow"><span class="l">Tempo</span><span>${esc(fmtBpm(e.bpm))}</span>${ic("to", "s")}<input class="f" id="projBpm" inputmode="decimal" aria-label="BPM del progetto" placeholder="BPM" value="${p.to ? esc(fmtBpm(Math.round(p.to * 100) / 100)) : ""}"><span class="n">${noteB}</span></div>
+      <div class="mrow"><span class="l">Tonalità</span><span>${esc((e.key || {}).key || "–")}</span>${ic("to", "s")}<select class="f" id="projKey" aria-label="Tonalità del progetto"><option value="">come ora</option>${keys}</select><span class="n">${noteK}</span></div>
+      ${err || `<div class="go">${go}</div>`}`;
+    if (p.folded && !busy) body = body.replace(`<div class="mrow"><span class="l">Tonalità`, `<div class="mrow half"><span class="l">Suona a</span><div class="seg" role="group" aria-label="Suona a"><button data-full="0" class="${fullTime ? "" : "on"}" aria-pressed="${!fullTime}">${esc(fmtBpm(p.near) + (p.near < p.to ? ", metà tempo" : ", tempo doppio"))}</button><button data-full="1" class="${fullTime ? "on" : ""}" aria-pressed="${fullTime}">${esc(fmtBpm(p.to))}</button></div></div>$&`);
+  } else {
+    const same = host && Math.abs(host - p.from) < .05;
+    body = `<div class="mrow"><span class="l">Tempo</span><span>${host ? esc(fmtBpm(Math.round(host * 10) / 10)) : "–"}</span>${ic("to", "s")}<b>${esc(fmtBpm(e.bpm) || "–")}</b><span class="n">il tempo del beat</span></div>
+      <div class="mrow"><span class="l">Tonalità</span><span></span><span></span><b>${esc((e.key || {}).key || "–")}</b><span class="n">scrivi in questa</span></div>
+      ${same ? `<p>Il progetto è già a questo tempo.</p>` : `<div class="go"><button class="btn dark" data-copy="${esc(fmtBpm(e.bpm))}">${ic("copy")}<span>${esc("Copia " + fmtBpm(e.bpm))}</span></button></div>
+      <p>Poi in FL Studio: clic destro sul tempo, “Type in value”, incolla.</p>`}`;
+  }
+  put("#match", `<div class="match" id="matchBox">${tabs}${body}</div>`);
+}
+
+/* ------------------------------------------------------------ one beat's data */
+function infoHtml(e) {
+  const site = siteName(e.url), v = verdict(e), cam = (e.key || {}).camelot;
+  return `<div class="pane"><div class="phead"><button class="icon" data-pane="list" title="Indietro" aria-label="Indietro">${ic("back")}</button><h2>Dati del beat</h2></div>
+    <section class="chips">
+      ${e.url ? `<button class="btn small" data-act="youtube">${ic("ext", "s")}<span>${site ? esc("Apri su " + site) : "Apri la pagina originale"}</span></button>` : ""}
+      <button class="btn small" data-act="reveal">${ic("folder", "s")}<span>${isWin() ? "Mostra nella cartella" : "Mostra nel Finder"}</span></button>
+      <button class="btn small" data-act="remove">${ic("trash", "s")}<span>Rimuovi</span></button></section>
+    <section><h3>Da dove arrivano i valori</h3>${v.html}</section>
+    ${fixHtml(e)}
+    ${cam ? `<section><h3>Tonalità compatibili</h3><div class="chips">${compatibleCamelots(cam).slice(1).map((c) => `<button class="btn small" data-compat="${c}">${c}</button>`).join("")}</div></section>` : ""}
+    ${notesHtml(e)}</div>`;
 }
 
 function cell(value, copy, note, bad) {
@@ -840,20 +964,16 @@ function tapBpm() {
 function tapLabel() {
   const b = tapBpm();
   if (!taps.length) return "";
-  if (!b) return `<span style="color:var(--ink-3);font-size:12px">continua a battere… (${taps.length})</span>`;
-  return `<span class="tapping">${fmtBpm(b)}</span><button class="btn" data-setbpm="${Math.round(b)}">Usa ${Math.round(b)}</button>`;
+  if (!b) return `<span class="muted">continua a battere… (${taps.length})</span>`;
+  return `<span class="tapping">${fmtBpm(b)}</span><button class="btn small" data-setbpm="${Math.round(b)}">Usa ${Math.round(b)}</button>`;
 }
 function fixHtml(e) {
   const rel = relativeOf(e.key);
-  return `
-    <div class="fix" id="fix">
-      <span class="lbl">Non torna?</span>
-      ${tempoOptions(e).map((t) => `<button class="btn" data-setbpm="${t}">${fmtBpm(t)} BPM</button>`).join("")}
-      ${keyOptions(e).map((k) => `<button class="btn" data-setkey="${esc(k.key)}">${esc(k.key_long)}${rel && rel.key === k.key ? " (relativa)" : ""}</button>`).join("")}
-      <button class="btn" id="tap" title="Batti a tempo mentre ascolti (anche col tasto T)">Tap tempo</button>
-      <span id="tapOut">${tapLabel()}</span>
-      ${e.bpmUser || e.keyUser ? `<button class="linkish" data-act="resetvals">Torna ai valori rilevati</button>` : ""}
-    </div>`;
+  return `<section id="fix"><h3>Non torna?</h3><div class="chips">
+      ${tempoOptions(e).map((t) => `<button class="btn small" data-setbpm="${t}">${fmtBpm(t)} BPM</button>`).join("")}
+      ${keyOptions(e).map((k) => `<button class="btn small" data-setkey="${esc(k.key)}">${esc(k.key_long)}${rel && rel.key === k.key ? " (relativa)" : ""}</button>`).join("")}
+      <button class="btn small" id="tap" title="Batti a tempo mentre ascolti (anche col tasto T)">${ic("tap", "s")}<span>Tap tempo</span></button><span id="tapOut" class="chips"></span>
+      ${e.bpmUser || e.keyUser ? `<button class="btn small" data-act="resetvals">${ic("retry", "s")}<span>Torna ai valori rilevati</span></button>` : ""}</div></section>`;
 }
 function tap() {
   const now = performance.now();
@@ -868,68 +988,67 @@ function notesHtml(e) {
   const fromDesc = [...new Set([t.bpm_source === "description" && t.bpm_snippet, t.key_source === "description" && t.key_snippet].filter(Boolean))];
   const lic = desc.split("\n").map((l) => l.trim()).filter((l) => l && LICENSE_RE.test(l)).slice(0, 3);
   if (!fromDesc.length && !lic.length && !desc) return "";
-  return `
-    <div class="panel glass notes">
-      <dl>
-        ${fromDesc.length ? `<dt>Nella descrizione</dt><dd>${fromDesc.map(esc).join("<br>")}</dd>` : ""}
-        ${lic.length ? `<dt>Licenza</dt><dd>${lic.map(linkify).join("<br>")}</dd>` : ""}
-      </dl>
-      ${desc ? `<button class="linkish" id="toggleDesc" style="margin-top:${fromDesc.length || lic.length ? 10 : 0}px">${showFullDesc ? "Nascondi descrizione" : "Descrizione completa"}</button>
-      ${showFullDesc ? `<div class="desc-full">${linkify(desc)}</div>` : ""}` : ""}
-    </div>`;
+  return `<section class="notes">
+      ${fromDesc.length ? `<h3>Nella descrizione</h3><p class="sel-text">${fromDesc.map(esc).join("<br>")}</p>` : ""}
+      ${lic.length ? `<h3 style="margin-top:10px">Licenza</h3><p class="sel-text">${lic.map(linkify).join("<br>")}</p>` : ""}
+      ${desc ? `<div class="chips" style="margin-top:10px"><button class="btn small" id="toggleDesc">${showFullDesc ? "Nascondi descrizione" : "Descrizione completa"}</button></div>${showFullDesc ? `<div class="desc-full sel-text">${linkify(desc)}</div>` : ""}` : ""}
+    </section>`;
 }
-function emptyHtml() {
-  return `<div class="empty"><div>
-    <div class="disc"></div>
-    <div class="big">Che beat cerchiamo oggi?</div>
-    <p>Incolla un link qui sopra, oppure trascinalo nella finestra. Tutto quello che metti nella cartella dei beat compare in libreria da solo.</p>
-  </div></div>`;
-}
-function setupHtml() {
-  return `<div class="empty"><div style="max-width:460px">
-    <div class="big">Manca il motore di download</div>
-    <p>${LANG === "en"
-      ? `It only needs installing once: in the BeatGrab folder you downloaded, double-click <b>${isWin() ? "Install BeatGrab.bat" : "Install BeatGrab.command"}</b>.`
-      : `Va installato una volta sola: nella cartella di BeatGrab che hai scaricato fai doppio clic su <b>${isWin() ? "Install BeatGrab.bat" : "Install BeatGrab.command"}</b>.`}</p>
-    <p style="margin-top:18px"><button class="btn primary" id="recheck">Controlla di nuovo</button></p>
-  </div></div>`;
-}
-
 /* ------------------------------------------------------------ player */
-const ICON_PLAY = `<svg viewBox="0 0 14 14"><path d="M3.5 1.8v10.4a.6.6 0 0 0 .9.5l8.6-5.2a.6.6 0 0 0 0-1L4.4 1.3a.6.6 0 0 0-.9.5z"/></svg>`;
-const ICON_PAUSE = `<svg viewBox="0 0 14 14"><rect x="2.5" y="1.5" width="3.2" height="11" rx="1"/><rect x="8.3" y="1.5" width="3.2" height="11" rx="1"/></svg>`;
+let clock = { pos: 0, at: 0 }, looping = false;
+function livePos() {
+  const p = S.preview || {};
+  return p.playing ? Math.min(p.length || 0, clock.pos + (performance.now() - clock.at) / 1000) : p.position || 0;
+}
+/* Animates only while something plays, so an idle window costs the DAW nothing. */
+function previewChanged() {
+  const p = S.preview || {}, e = selected();
+  clock = { pos: p.position || 0, at: performance.now() };
+  $("#left").classList.toggle("playing", !!(p.playing && e && p.id === e.id));
+  updatePlayer(); drawWave();
+  if (p.playing && !looping) { looping = true; requestAnimationFrame(frame); }
+}
+function frame() {
+  drawWave(); updatePlayer();
+  if ((S.preview || {}).playing) requestAnimationFrame(frame); else looping = false;
+}
+function setIcon(btn, playing) {
+  const st = playing ? "pause" : "play";
+  if (btn.dataset.icon === st) return;
+  btn.dataset.icon = st; btn.innerHTML = ic(st, btn.classList.contains("rp") ? "s" : "");
+  btn.setAttribute("aria-label", trText(playing ? "Pausa" : "Ascolta"));
+}
 function updatePlayer() {
-  const e = selected(), btn = $("#play");
+  const p = S.preview || {}, e = selected(), btn = $("#play");
+  document.querySelectorAll(".rp").forEach((b) => setIcon(b, !!(p.playing && p.id === b.dataset.cplay)));
   if (!e || !btn) return;
-  const p = S.preview || {}, mine = p.id === e.id, playing = mine && p.playing;
-  btn.innerHTML = playing ? ICON_PAUSE : ICON_PLAY;
-  btn.setAttribute("aria-label", playing ? "Pausa" : "Ascolta");
-  $("#time").textContent = `${fmtTime(mine ? p.position : 0)} / ${fmtTime(mine ? p.length : (e.analysis || {}).duration)}`;
+  const mine = p.id === e.id;
+  setIcon(btn, !!(mine && p.playing));
+  const txt = fmtTime(mine && (p.playing || p.position) ? livePos() : (e.analysis || {}).duration);
+  if ($("#time").textContent !== txt) $("#time").textContent = txt;
+}
+let waveGrow = 1;
+function growWave() {
+  if (calm.matches) return;
+  const t0 = performance.now(); waveGrow = 0;
+  (function step(now) {
+    waveGrow = Math.min(1, Math.max(0, (now - t0) / 600)); drawWave();
+    if (waveGrow < 1) requestAnimationFrame(step);
+  })(t0);
 }
 function drawWave() {
   const e = selected(), c = $("#wave");
   if (!e || !c) return;
-  const peaks = (e.analysis || {}).peaks || [];
-  const dpr = window.devicePixelRatio || 1, w = c.clientWidth, h = c.clientHeight;
+  const peaks = (e.analysis || {}).peaks || [], dpr = window.devicePixelRatio || 1, w = c.clientWidth, h = c.clientHeight;
   if (!w) return;
-  c.width = w * dpr; c.height = h * dpr;
-  const g = c.getContext("2d"); g.scale(dpr, dpr);
-  const p = S.preview || {}, frac = p.id === e.id && p.length ? p.position / p.length : 0;
-  const grad = g.createLinearGradient(0, 0, w, 0); grad.addColorStop(0, "#ffc560"); grad.addColorStop(1, "#ff8a3d");
-  const step = 4, bars = Math.max(1, Math.floor(w / step));
-  for (let i = 0; i < bars; i++) {
-    const v = peaks.length ? peaks[Math.floor((i / bars) * peaks.length)] : 0.2;
-    const bh = Math.max(3, Math.pow(v, 0.8) * (h - 4));
-    g.fillStyle = i / bars < frac ? grad : "rgba(255,255,255,0.18)";
-    const x = i * step, y = (h - bh) / 2;
-    g.beginPath(); if (g.roundRect) g.roundRect(x, y, 2.5, bh, 1.25); else g.rect(x, y, 2.5, bh); g.fill();
+  if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
+  const g = c.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
+  const p = S.preview || {}, frac = p.id === e.id && p.length ? livePos() / p.length : 0, step = 3, n = Math.max(1, Math.floor(w / step));
+  for (let i = 0; i < n; i++) {
+    const v = peaks.length ? peaks[Math.floor((i / n) * peaks.length)] : .1, rise = Math.min(1, Math.max(0, waveGrow * 2 - i / n));
+    const a = Math.max(2, v * h * rise);
+    g.fillStyle = i / n < frac ? "#1b2fd6" : "#7d858c"; g.fillRect(i * step, h - a, 1.8, a);
   }
-}
-function updateCardPlay() {
-  document.querySelectorAll(".cplay").forEach((b) => {
-    const playing = S.preview && S.preview.playing && S.preview.id === b.dataset.cplay;
-    b.classList.toggle("playing", !!playing); b.innerHTML = playing ? ICON_PAUSE : ICON_PLAY;
-  });
 }
 
 /* ------------------------------------------------------------ library */
@@ -963,68 +1082,77 @@ function filteredLibrary() {
   else if (lib.sort === "name") list.sort((a, b) => beatName(a.title).localeCompare(beatName(b.title)));
   return list;
 }
-function renderGrid() {
+function renderRows() {
   renderKeySelect();
   const list = filteredLibrary(), total = (S.history || []).length;
-  $("#libCount").textContent = list.length === total ? `${total} beat` : `${list.length} di ${total}`;
+  const count = list.length === total ? `${total} beat` : `${list.length} di ${total}`;
+  if ($("#libCount").dataset.raw !== count + LANG) { $("#libCount").dataset.raw = count + LANG; $("#libCount").textContent = count; }
   $("#compatBtn").classList.toggle("on", lib.compat);
-  $("#compatBtn").textContent = lib.compat && selected() ? `Compatibili con ${(selected().key || {}).camelot || "?"}` : "Compatibili";
-  $("#grid").innerHTML = list.length ? list.map((e) => `
-    <div class="card glass ${e.id === S.selectedId ? "sel" : ""} ${e.missing ? "missing" : ""}" data-id="${esc(e.id)}" data-open="1" tabindex="0" role="button" title="${esc(e.title)}">
-      <div class="img">${e.thumbnail ? `<img src="${esc(e.thumbnail)}" alt="" loading="lazy">` : `<div class="ph">${esc(initials(e.title))}</div>`}
-        ${e.missing ? `<span class="miss">File mancante</span>` : `<button class="cplay" data-cplay="${esc(e.id)}" aria-label="Ascolta">${ICON_PLAY}</button>`}</div>
-      <div class="nm">${esc(beatName(e.title))}</div>
-      <div class="sub">${esc(e.uploader || (e.local ? "Dalla cartella" : ""))}</div>
-      <div class="tags"><span class="tag a">${esc(fmtBpm(e.bpm))} BPM</span><span class="tag">${esc((e.key || {}).key || "–")}</span>${(e.key || {}).camelot ? `<span class="tag">${esc(e.key.camelot)}</span>` : ""}</div>
-    </div>`).join("")
-    : `<div class="libempty">${total ? "Nessun beat con questi filtri." : "La libreria è vuota: scarica un beat o mettine qualcuno nella cartella."}</div>`;
-  updateCardPlay();
-}
-function setView(v) {
-  view = v;
-  document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("on", t.dataset.view === v));
-  $("#viewBeat").classList.toggle("on", v === "beat");
-  $("#viewLib").classList.toggle("on", v === "lib");
-  render();
+  const label = lib.compat && selected() ? `Compatibili con ${(selected().key || {}).camelot || "?"}` : "Compatibili";
+  if ($("#compatBtn").dataset.raw !== label) { $("#compatBtn").dataset.raw = label; $("#compatBtn").textContent = label; }
+  $("#filterBtn").classList.toggle("on", !$("#filters").classList.contains("hidden") || !!(lib.min || lib.max || lib.key || lib.compat));
+  // selection is a class, not part of the markup, so it can slide from row to row
+  put("#rows", list.length ? list.map((e) => `<div class="row ${e.missing ? "missing" : ""}" data-id="${esc(e.id)}" tabindex="0" role="button" title="${esc(e.title)}">
+      ${e.missing ? "<span></span>" : `<button class="rp" data-cplay="${esc(e.id)}" aria-label="Ascolta">${ic("play", "s")}</button>`}
+      <div class="t"><b>${esc(beatName(e.title))}</b> <small>${e.missing ? "File mancante" : esc(e.uploader || (e.local ? "Dalla tua cartella" : ""))}</small></div>
+      <span>${esc(fmtBpm(e.bpm))}</span><span>${esc((e.key || {}).key || "")}</span><span>${esc((e.key || {}).camelot || "")}</span><span class="d">${(e.analysis || {}).duration ? fmtTime(e.analysis.duration) : ""}</span></div>`).join("")
+    : `<p class="none">${total ? "Nessun beat con questi filtri." : "Qui compaiono i beat che scarichi."}</p>`);
+  document.querySelectorAll("#rows .row").forEach((n) => n.classList.toggle("sel", n.dataset.id === S.selectedId));
+  updatePlayer();
 }
 
 /* ------------------------------------------------------------ settings */
 function renderSettings() {
   const s = S.settings || {}, eng = S.engine || {};
-  $("#sheet").innerHTML = `
-    <div style="display:flex;align-items:center"><h2>Impostazioni</h2><div class="spacer"></div><button class="btn quiet" id="closeSettings">Chiudi</button></div>
+  const browsers = eng.browsers || [], BN = { chrome: "Chrome", firefox: "Firefox", brave: "Brave", edge: "Edge" };
+  const html = `
+    <div style="display:flex;align-items:center;min-height:46px"><h2 class="grow">Impostazioni</h2><button class="icon" id="closeSettings" title="Chiudi" aria-label="Chiudi">${ic("x")}</button></div>
     <div class="field">
-      <label>Cartella dei beat</label>
-      <div class="path">${esc(s.outputDir || "")}</div>
-      <div style="display:flex;gap:6px;margin-top:8px"><button class="btn" id="chooseFolder">Cambia cartella</button><button class="btn quiet" id="openFolder2">${isWin() ? "Apri in Esplora file" : "Apri nel Finder"}</button></div>
+      <h3>Aggiornamenti</h3>
+      <div class="updateBox">${updateBoxHtml()}</div>
+    </div>
+    <div class="field">
+      <h3>Cartella dei beat</h3>
+      <div class="path sel-text">${esc(s.outputDir || "")}</div>
+      <div class="line"><button class="btn small" id="chooseFolder">Cambia cartella</button><button class="btn small" id="openFolder2">${isWin() ? "Apri in Esplora file" : "Apri nel Finder"}</button></div>
       <p>Tutti i file audio che metti qui entrano in libreria e vengono analizzati da soli.</p>
     </div>
     <div class="field">
-      <label>Formato dei download</label>
-      <div class="seg" role="radiogroup">
-        <button class="${s.format === "wav" ? "on" : ""}" data-format="wav">WAV</button>
-        <button class="${s.format === "mp3" ? "on" : ""}" data-format="mp3">MP3 320</button>
+      <h3>Formato dei download</h3>
+      <div class="seg">
+        <button class="${s.format === "wav" ? "on" : ""}" aria-pressed="${s.format === "wav"}" data-format="wav">WAV</button>
+        <button class="${s.format === "mp3" ? "on" : ""}" aria-pressed="${s.format === "mp3"}" data-format="mp3">MP3 320</button>
       </div>
     </div>
+    <div class="field" id="tiktokField">
+      <h3>Login TikTok</h3>
+      <div class="seg">
+        ${["", ...browsers].map((b) => `<button class="${(s.tiktokBrowser || "") === b ? "on" : ""}" aria-pressed="${(s.tiktokBrowser || "") === b}" data-tiktok="${esc(b)}">${b ? esc(BN[b] || b) : "Non usarlo"}</button>`).join("")}
+      </div>
+      <p>TikTok spesso mostra i video solo a chi ha fatto il login. Se scegli un browser in cui sei già dentro TikTok, il motore usa quella sessione, solo per i link TikTok.</p>
+      <p>${isWin() ? "Su Windows funziona solo con Firefox: gli altri browser non lasciano leggere la sessione." : "Con Chrome, Brave ed Edge il Mac può chiederti la password del portachiavi."}</p>
+    </div>
     <div class="field">
-      <label>Motore di download</label>
-      <div class="kv"><span>yt-dlp</span><span>${esc(eng.ytdlp || "–")}</span><span>ffmpeg</span><span>${eng.ffmpeg ? "trovato" : "non trovato"}</span><span>deno</span><span>${eng.deno ? "trovato" : "non trovato"}</span></div>
-      <div style="display:flex;gap:6px"><button class="btn" id="update" ${S.engineBusy ? "disabled" : ""}>${S.engineBusy ? "Aggiornamento…" : "Aggiorna motore"}</button><button class="btn quiet" id="openLog">Apri log</button></div>
+      <h3>Motore di download</h3>
+      <div>yt-dlp ${esc(eng.ytdlp || "–")}, ffmpeg <span>${eng.ffmpeg ? "trovato" : "non trovato"}</span>, deno <span>${eng.deno ? "trovato" : "non trovato"}</span></div>
+      <div class="line"><button class="btn small" id="update" ${S.engineBusy ? "disabled" : ""}>${S.engineBusy ? "Aggiornamento…" : "Aggiorna motore"}</button><button class="btn small" id="openLog">Apri log</button></div>
       <p>Se YouTube smette di scaricare, di solito basta aggiornare il motore.</p>
     </div>
     <div class="field">
-      <label>Lingua</label>
-      <div class="seg" role="radiogroup">
+      <h3>Lingua</h3>
+      <div class="seg">
         <button class="${(s.lang || "auto") === "auto" ? "on" : ""}" data-lang="auto">Automatica</button>
         <button class="${s.lang === "it" ? "on" : ""}" data-lang="it">Italiano</button>
         <button class="${s.lang === "en" ? "on" : ""}" data-lang="en">English</button>
       </div>
     </div>
     <div class="field">
-      <label>Guida</label>
-      <button class="btn" id="replayTour">Rivedi la guida introduttiva</button>
+      <h3>Guida</h3>
+      <button class="btn small" id="replayTour">Rivedi la guida introduttiva</button>
     </div>`;
+  if (html !== settingsHtml || !$("#sheet").firstChild) { settingsHtml = html; $("#sheet").innerHTML = html; }
 }
+let settingsHtml = null;
 function openSettings() { renderSettings(); $("#sheet").classList.remove("closed"); $("#scrim").classList.remove("hidden"); }
 function closeOverlays() { $("#sheet").classList.add("closed"); $("#modal").classList.add("hidden"); $("#scrim").classList.add("hidden"); }
 
@@ -1038,14 +1166,14 @@ function modal(title, text, buttons) {
 }
 function toast(text, kind = "ok") {
   const el = document.createElement("div");
-  el.className = "toast glass";
-  el.innerHTML = `<span class="dot ${kind === "error" ? "warn" : "ok"}"></span><span>${esc(text)}</span>`;
+  el.className = "toast";
+  el.textContent = text;
   $("#toasts").appendChild(el);
   setTimeout(() => el.remove(), kind === "error" ? 6000 : 2600);
 }
 
 /* ------------------------------------------------------------ link input */
-function setHint(html) { $("#hint").innerHTML = html; }
+function setHint(html) { put("#hint", html ? `<div class="bar">${html}</div>` : ""); }
 function knownUrl(u) {
   const id = isYouTube(u) && (u.match(/(?:v=|youtu\.be\/|shorts\/)([\w-]{11})/) || [])[1];
   const norm = (x) => (x || "").trim().replace(/^https?:\/\/(www\.)?/i, "").replace(/[#?].*$/, "").replace(/\/+$/, "").toLowerCase();
@@ -1057,27 +1185,27 @@ async function checkClipboard() {
   if (!t || t === lastClipboard) return;
   lastClipboard = t;
   if (isMediaLink(t) && t !== dismissedClip && !knownUrl(t) && !$("#url").value)
-    setHint(`<span>${esc(siteName(t) ? "Hai un link di " + siteName(t) + " negli appunti." : "Hai un link negli appunti.")}</span><a id="clipGo">Scaricalo</a><a class="mute" id="clipNo">Ignora</a>`);
+    setHint(`<span class="grow">${esc(siteName(t) ? "Hai un link di " + siteName(t) + " negli appunti." : "Hai un link negli appunti.")}</span><button class="btn small dark" id="clipGo">${ic("down", "s")}<span>Scaricalo</span></button><button class="btn small plain" id="clipNo">Ignora</button>`);
 }
 async function submit(url) {
   url = (url || $("#url").value).trim();
-  if (!url) { setHint(`<span class="err">Incolla prima un link.</span>`); $("#url").focus(); return; }
+  if (!url) { setHint(`<span>Incolla prima un link.</span>`); $("#url").focus(); return; }
   const err = await call("addUrl", url);
-  if (err) { setHint(`<span class="err">${esc(err)}</span>`); return; }
-  $("#url").value = ""; setHint(""); setView("beat");
+  if (err) { setHint(`<span>${esc(err)}</span>`); return; }
+  $("#url").value = ""; setHint(""); setPane("list");
 }
 
 /* ============================================================ wizard */
 const TOUR = [
   { title: "Benvenuto in BeatGrab", text: "Ti mostro in 30 secondi come trasformare un link (YouTube, SoundCloud, TikTok…) in un beat pronto nella Playlist, in WAV o MP3, con BPM e tonalità già sistemati." },
   { target: "#linkForm", title: "Incolla il link", text: "Copia il link del beat (YouTube, SoundCloud, TikTok, Instagram o un file audio) e premi Incolla. Se ne hai già uno negli appunti te lo propongo io; puoi anche trascinarlo dal browser dentro la finestra." },
-  { target: "#stats", title: "BPM, tonalità, Camelot", text: "Per ogni beat li prendo dal titolo e dalla descrizione, dal database online per le canzoni ufficiali, e li controllo analizzando l'audio. Le etichette sotto i numeri dicono da dove arrivano." },
-  { target: "#fix", title: "Se qualcosa non torna", text: "Un clic su un tempo alternativo, oppure Tap tempo: batti a tempo (anche col tasto T) mentre ascolti l'anteprima." },
-  { target: "#tabs", title: "La tua libreria", text: "Tutto quello che scarichi o metti nella cartella dei beat finisce qui, già analizzato. Filtra per BPM, tonalità o chiavi compatibili per trovare il beat giusto." },
+  { target: "#stats", title: "BPM, tonalità, Camelot", text: "Per ogni beat li prendo dal titolo e dalla descrizione, dal database online per le canzoni ufficiali, e li controllo analizzando l'audio. Se qualcosa non torna, dai tre puntini lo correggi." },
+  { target: "#matchBox", title: "A tempo con il progetto", text: "Porta la traccia ai BPM e alla tonalità del progetto, oppure il progetto a quelli della traccia. L'originale resta sempre com'è." },
+  { target: "#listPane", title: "La tua libreria", text: "Tutto quello che scarichi o metti nella cartella dei beat finisce qui, già analizzato. Filtra per BPM, tonalità o chiavi compatibili per trovare il beat giusto." },
   { title: "Trascinalo in FL Studio", text: "Quando hai scelto il beat, prendilo dalla barra in fondo alla finestra e trascinalo nella Playlist o nel Channel Rack.", arrow: true },
 ];
 let tourIdx = -1;
-function startTour() { closeOverlays(); tourDemo = (S.history || []).find((e) => e.id === S.selectedId) ? null : demoEntry(); setView("beat"); $("#tourBlock").classList.remove("hidden"); tourIdx = 0; showTour(); }
+function startTour() { closeOverlays(); tourDemo = (S.history || []).find((e) => e.id === S.selectedId) ? null : demoEntry(); pane = "list"; render(); $("#tourBlock").classList.remove("hidden"); tourIdx = 0; showTour(); }
 function endTour() {
   tourIdx = -1; $("#tour").classList.add("hidden"); $("#tourHole").classList.add("hidden"); $("#tourBlock").classList.add("hidden");
   if (tourDemo) { tourDemo = null; render(); }
@@ -1085,20 +1213,19 @@ function endTour() {
 }
 function showTour() {
   const st = TOUR[tourIdx], hole = $("#tourHole"), box = $("#tour");
-  let el = st.target ? $(st.target) : null;
+  const el = st.target ? $(st.target) : null;
+  if (el) el.scrollIntoView({ block: "nearest" });
   hole.classList.remove("hidden");
   box.classList.remove("hidden");
   const last = tourIdx === TOUR.length - 1;
   box.innerHTML = `
     <div class="step">${tourIdx + 1} di ${TOUR.length}</div>
     <h3>${esc(st.title)}</h3><p>${esc(st.text)}</p>
-    ${st.arrow ? `<div class="arrow-down"><svg viewBox="0 0 24 24"><path d="M12 4v15M6 13l6 6 6-6"/></svg></div>` : ""}
-    <div class="pips">${TOUR.map((_, i) => `<i class="${i === tourIdx ? "on" : ""}"></i>`).join("")}</div>
     <div class="btns">
-      <button class="btn quiet" data-tour="skip"${last ? ' style="visibility:hidden"' : ""}>Salta</button>
-      <div style="display:flex;gap:6px">${tourIdx ? `<button class="btn" data-tour="prev">Indietro</button>` : ""}<button class="btn primary" data-tour="next">${last ? "Inizia" : tourIdx ? "Avanti" : "Mostrami"}</button></div>
+      <button class="btn plain" data-tour="skip"${last ? ' style="visibility:hidden"' : ""}>Salta</button>
+      <div class="r">${tourIdx ? `<button class="btn" data-tour="prev">Indietro</button>` : ""}<button class="btn dark" data-tour="next">${last ? "Inizia" : tourIdx ? "Avanti" : "Mostrami"}</button></div>
     </div>`;
-  const bw = 340, bh = box.offsetHeight || 220, W = innerWidth, H = innerHeight;
+  const bw = 350, bh = box.offsetHeight || 220, W = innerWidth, H = innerHeight;
   if (el) {
     const r = el.getBoundingClientRect(), pad = 6;
     Object.assign(hole.style, { left: r.left - pad + "px", top: r.top - pad + "px", width: r.width + pad * 2 + "px", height: r.height + pad * 2 + "px" });
@@ -1126,41 +1253,66 @@ $("#tour").addEventListener("click", (ev) => {
 $("#linkForm").addEventListener("submit", (ev) => { ev.preventDefault(); submit(); });
 $("#paste").addEventListener("click", async () => {
   const t = await call("readClipboard");
-  if (!t) return setHint(`<span class="err">Gli appunti sono vuoti.</span>`);
+  if (!t) return setHint(`<span>Gli appunti sono vuoti.</span>`);
   $("#url").value = t;
-  if (isLink(t)) submit(t); else setHint(`<span class="err">Negli appunti non c'è un link.</span>`);
+  if (isLink(t)) submit(t); else setHint(`<span>Negli appunti non c'è un link.</span>`);
 });
 $("#openSettings").addEventListener("click", openSettings);
+$("#openNews").addEventListener("click", () => { setPane(pane === "news" ? "list" : "news"); if ((S.update || {}).justUpdated) call("dismissUpdate"); });
 $("#openFolder").addEventListener("click", () => call("revealFolder"));
 $("#scrim").addEventListener("click", closeOverlays);
-$("#libSearch").addEventListener("input", (ev) => { lib.q = ev.target.value.trim(); renderGrid(); });
-$("#bpmMin").addEventListener("input", (ev) => { lib.min = ev.target.value; renderGrid(); });
-$("#bpmMax").addEventListener("input", (ev) => { lib.max = ev.target.value; renderGrid(); });
-$("#keySel").addEventListener("change", (ev) => { lib.key = ev.target.value; renderGrid(); });
-$("#sortSel").addEventListener("change", (ev) => { lib.sort = ev.target.value; renderGrid(); });
+$("#libSearch").addEventListener("input", (ev) => { lib.q = ev.target.value.trim(); renderRows(); });
+$("#bpmMin").addEventListener("input", (ev) => { lib.min = ev.target.value; renderRows(); });
+$("#bpmMax").addEventListener("input", (ev) => { lib.max = ev.target.value; renderRows(); });
+$("#keySel").addEventListener("change", (ev) => { lib.key = ev.target.value; renderRows(); });
+$("#sortSel").addEventListener("change", (ev) => { lib.sort = ev.target.value; renderRows(); });
 $("#compatBtn").addEventListener("click", () => {
   if (!selected()) return toast("Seleziona prima un beat", "error");
-  lib.compat = !lib.compat; renderGrid();
+  lib.compat = !lib.compat; renderRows();
+});
+$("#searchBtn").addEventListener("click", () => {
+  const open = $("#lhead").classList.toggle("search");
+  if (open) $("#libSearch").focus(); else { $("#libSearch").value = lib.q = ""; renderRows(); }
+});
+$("#filterBtn").addEventListener("click", () => {
+  const closed = $("#filters").classList.toggle("hidden");
+  if (closed) { lib.min = lib.max = lib.key = $("#bpmMin").value = $("#bpmMax").value = $("#keySel").value = ""; lib.compat = false; }
+  renderRows();
+});
+$("#match").addEventListener("input", (ev) => { if (ev.target.id === "projBpm") ev.target.dataset.dirty = "1"; });
+$("#match").addEventListener("change", (ev) => {
+  if (ev.target.id === "projBpm") {
+    const v = num(ev.target.value.replace(",", ".").trim());
+    delete ev.target.dataset.dirty;
+    typedBpm = v >= 20 && v <= 400 ? v : null;
+    drawn.delete("#match"); renderMatch();
+  }
+  if (ev.target.id === "projKey") { S.projectKey = ev.target.value; renderMatch(); call("setProjectKey", ev.target.value); }
 });
 $("#syncBtn").addEventListener("click", async () => { await call("sync"); toast("Cartella controllata"); });
 $("#clearAll").addEventListener("click", () => {
   const n = (S.history || []).length;
   if (!n) return toast("La libreria è già vuota");
   modal(`Eliminare tutti i ${n} beat?`, "Puoi svuotare solo la libreria (i file restano nella cartella e non verranno riaggiunti) oppure spostare anche tutti i file nel Cestino.", [
-    { label: "Annulla", cls: "quiet" },
+    { label: "Annulla", cls: "plain" },
     { label: "Solo la libreria", run: () => call("clearLibrary", false) },
-    { label: "Anche i file nel Cestino", cls: "danger", run: () => call("clearLibrary", true) },
+    { label: "Anche i file nel Cestino", cls: "dark", run: () => call("clearLibrary", true) },
   ]);
 });
 
 document.addEventListener("click", async (ev) => {
-  const t = ev.target.closest("[data-view],[data-goto],[data-cplay],[data-compat],[data-setbpm],[data-setkey],#tap,[data-id],[data-dismiss],[data-retry],[data-act],[data-copy],[data-url],[data-format],[data-lang],#clipGo,#clipNo,#toggleDesc,#play,#recheck,#chooseFolder,#openFolder2,#update,#openLog,#closeSettings,#replayTour");
+  const t = ev.target.closest("[data-pane],[data-mode],[data-ver],[data-full],#disc,[data-cplay],[data-compat],[data-setbpm],[data-setkey],#tap,[data-id],[data-dismiss],[data-retry],[data-act],[data-copy],[data-url],[data-format],[data-lang],[data-tiktok],#checkUpdate,#clipGo,#clipNo,#toggleDesc,#play,#recheck,#chooseFolder,#openFolder2,#update,#openLog,#closeSettings,#replayTour");
   if (!t) return;
   const e = selected();
-  if (t.dataset.view) return setView(t.dataset.view);
-  if (t.dataset.goto) return setView(t.dataset.goto);
-  if (t.dataset.cplay) { ev.stopPropagation(); S.preview = await call("previewToggle", t.dataset.cplay); return updateCardPlay(); }
-  if (t.dataset.compat) { lib.compat = false; lib.key = t.dataset.compat; renderKeySelect(); $("#keySel").value = lib.key; return setView("lib"); }
+  if (t.dataset.pane) return setPane(t.dataset.pane === pane ? "list" : t.dataset.pane);
+  if (t.dataset.mode) { matchMode = t.dataset.mode; return renderMatch(); }
+  if (t.dataset.ver && e) return call("setMatchOn", e.id, t.dataset.ver === "1");
+  if (t.dataset.full) { fullTime = t.dataset.full === "1"; return renderMatch(); }
+  if (t.dataset.act === "match" && e) { const p = matchPlan(e); return call("match", e.id, p.bpm, p.semis, p.key); }
+  if (t.dataset.act === "fixengine") { call("updateEngine"); return toast("Aggiorno il motore…"); }
+  if (t.dataset.act === "news") { setPane("news"); if ((S.update || {}).justUpdated) call("dismissUpdate"); return; }
+  if (t.dataset.cplay) { ev.stopPropagation(); S.preview = await call("previewToggle", t.dataset.cplay); return previewChanged(); }
+  if (t.dataset.compat) { lib.compat = false; lib.key = t.dataset.compat; renderKeySelect(); $("#keySel").value = lib.key; $("#filters").classList.remove("hidden"); renderRows(); return setPane("list"); }
   if (t.dataset.dismiss) return call("dismissJob", t.dataset.dismiss);
   if (t.dataset.retry) { const j = S.jobs.find((x) => x.id === t.dataset.retry); await call("dismissJob", t.dataset.retry); if (j) submit(j.url); return; }
   if (t.dataset.setbpm && e) { taps = []; await call("updateEntry", e.id, { bpm: Number(t.dataset.setbpm) }); return toast(`BPM impostato a ${fmtBpm(t.dataset.setbpm)}`); }
@@ -1170,18 +1322,27 @@ document.addEventListener("click", async (ev) => {
   if (t.dataset.url) return call("openUrl", t.dataset.url);
   if (t.dataset.format) return call("setSettings", { format: t.dataset.format });
   if (t.dataset.lang) { await call("setSettings", { lang: t.dataset.lang }); return location.reload(); }
+  if (t.dataset.tiktok !== undefined) {
+    await call("setSettings", { tiktokBrowser: t.dataset.tiktok });
+    if (t.dataset.tiktok) for (const j of (S.jobs || []).filter((x) => x.errorCode === "tiktok_login")) { await call("dismissJob", j.id); await call("addUrl", j.url); }
+    return;
+  }
+  if (t.id === "checkUpdate") return call("checkUpdate");
+  if (t.dataset.act === "appupdate") return call("installUpdate");
+  if (t.dataset.act === "noticeoff") return call("dismissUpdate");
+  if (t.dataset.act === "tiktok") { openSettings(); $("#tiktokField").scrollIntoView({ block: "center" }); return; }
   if (t.dataset.act === "youtube" && e) return call("openUrl", e.url);
   if (t.dataset.act === "reveal" && e) { const ok = await call("reveal", e.id); if (!ok) toast("Il file non c'è più: è stato spostato o eliminato.", "error"); return; }
   if (t.dataset.act === "resetvals" && e) return call("updateEntry", e.id, { reset: true });
   if (t.dataset.act === "remove" && e) return modal(`Rimuovere “${beatName(e.title)}”?`, "Puoi toglierlo solo dalla libreria o spostare anche il file nel Cestino.", [
-    { label: "Annulla", cls: "quiet" },
+    { label: "Annulla", cls: "plain" },
     { label: "Solo dalla libreria", run: () => call("remove", e.id, false) },
-    { label: "Sposta nel Cestino", cls: "danger", run: () => call("remove", e.id, true) },
+    { label: "Sposta nel Cestino", cls: "dark", run: () => call("remove", e.id, true) },
   ]);
   if (t.id === "clipGo") { setHint(""); return submit(lastClipboard); }
   if (t.id === "clipNo") { dismissedClip = lastClipboard; return setHint(""); }
-  if (t.id === "toggleDesc") { showFullDesc = !showFullDesc; return renderDetail(); }
-  if (t.id === "play" && e) { S.preview = await call("previewToggle", e.id); drawWave(); return updatePlayer(); }
+  if (t.id === "toggleDesc") { showFullDesc = !showFullDesc; return renderPane(); }
+  if ((t.id === "play" || t.id === "disc") && e && !e.demo) { S.preview = await call("previewToggle", e.id); return previewChanged(); }
   if (t.id === "recheck") { S = await call("recheck"); return render(); }
   if (t.id === "chooseFolder") return call("chooseFolder");
   if (t.id === "openFolder2") return call("revealFolder");
@@ -1190,27 +1351,31 @@ document.addEventListener("click", async (ev) => {
   if (t.id === "closeSettings") return closeOverlays();
   if (t.id === "replayTour") return startTour();
   if (t.dataset.id) {
-    const open = t.dataset.open;
     if (t.dataset.id !== S.selectedId) { showFullDesc = false; taps = []; await call("select", t.dataset.id); }
-    if (open) setView("beat");
   }
 });
 document.addEventListener("keydown", (ev) => {
-  if (ev.key === "Escape") { if (tourIdx >= 0) endTour(); closeOverlays(); return; }
-  const card = ev.target.closest && ev.target.closest(".item,.card");
-  if (card && (ev.key === "Enter" || ev.key === " ")) { ev.preventDefault(); card.click(); return; }
+  if (ev.key === "Escape") { if (tourIdx >= 0) endTour(); else if ($("#scrim").classList.contains("hidden")) setPane("list"); closeOverlays(); return; }
+  const card = ev.target.closest && ev.target.closest(".row");
+  if (card && ev.target === card && (ev.key === "Enter" || ev.key === " ")) { ev.preventDefault(); card.click(); return; }
   const typing = /INPUT|TEXTAREA|SELECT/.test(ev.target.tagName);
   if (typing || tourIdx >= 0) return;
+  if (ev.target.closest("button")) return;
   if (ev.key === " " && selected()) { ev.preventDefault(); if ($("#play")) $("#play").click(); }
-  if ((ev.key === "t" || ev.key === "T") && selected() && view === "beat") tap();
+  if ((ev.key === "t" || ev.key === "T") && selected()) { if (pane !== "info") setPane("info"); tap(); }
 });
 document.addEventListener("pointerdown", async (ev) => {
   if (ev.target.id !== "wave") return;
   const e = selected(); if (!e) return;
   const r = ev.target.getBoundingClientRect();
   S.preview = await call("previewSeek", e.id, (ev.clientX - r.left) / r.width);
-  drawWave(); updatePlayer();
+  previewChanged();
 });
+// a cover that can't load (offline, expired link) leaves the plain disc with the title written on it
+document.addEventListener("error", (ev) => {
+  if (ev.target.tagName !== "IMG" || !ev.target.closest(".disc")) return;
+  ev.target.closest(".disc").classList.remove("cover"); ev.target.remove(); fitInk();
+}, true);
 let dragDepth = 0;
 window.addEventListener("dragenter", (ev) => { ev.preventDefault(); dragDepth++; $("#dropzone").classList.remove("hidden"); });
 window.addEventListener("dragleave", () => { if (--dragDepth <= 0) { dragDepth = 0; $("#dropzone").classList.add("hidden"); } });
@@ -1220,7 +1385,7 @@ window.addEventListener("drop", (ev) => {
   const u = (ev.dataTransfer.getData("text/uri-list") || ev.dataTransfer.getData("text/plain") || "").split("\n")[0].trim();
   if (u) { $("#url").value = u; submit(u); }
 });
-window.addEventListener("resize", () => { requestAnimationFrame(drawWave); if (tourIdx >= 0) showTour(); });
+window.addEventListener("resize", () => { fitInk(); requestAnimationFrame(drawWave); if (tourIdx >= 0) showTour(); });
 window.addEventListener("focus", checkClipboard);
 setInterval(() => { if (document.visibilityState === "visible") checkClipboard(); }, 2500);
 
@@ -1241,15 +1406,20 @@ if (!hasJuce) {
   const K = (n) => keyFromName(n);
   const h = location.hash;
   Mock.state = {
-    setup: { ok: true }, engine: { ok: true, ytdlp: "2026.12.12", ffmpeg: "x", deno: "x" },
+    setup: { ok: true }, engine: { ok: true, ytdlp: "2026.12.12", ffmpeg: "x", deno: "x", browsers: ["chrome", "firefox"] },
     settings: { outputDir: "/Users/demo/Music/BeatGrab", format: "wav", onboarded: !h.includes("tour"), lang: h.includes("en") ? "en" : "it" }, engineBusy: false,
     lang: h.includes("en") ? "en" : "it",
-    preview: { id: "a", playing: true, position: 41, length: 114 },
-    selectedId: h.includes("empty") ? "" : h.includes("song") ? "w" : "a",
-    jobs: h.includes("empty") ? [] : [{ id: "j1", url: "u", status: "running", stage: "downloading", label: "Download audio…", pct: 62, title: "[FREE] Travis Scott Type Beat \"NEON\"", text: { bpm: 142, bpm_source: "title" } },
+    preview: { id: "a", playing: h.includes("play"), position: 41, length: 114 },
+    hostBpm: h.includes("nohost") ? 0 : 140, projectKey: h.includes("nohost") ? "" : "Am", match: h.includes("old") ? { id: "a", error: "Per adattare le tracce serve il motore aggiornato.", code: "engine_outdated" } : {},
+    update: { notes: "## Novità\n- **Stem**: separa voce e batteria\n- Correzioni", current: "1.1.0", version: "1.2.0", available: h.includes("upd"), justUpdated: h.includes("done"), page: "https://github.com/" },
+    selectedId: h.includes("empty") ? "" : h.includes("song") ? "w" : h.includes("local") ? "e" : "a",
+    jobs: h.includes("empty") || h.includes("quiet") ? [] : [{ id: "j1", url: "u", status: "running", stage: "downloading", label: "Download audio…", pct: 62, title: "[FREE] Travis Scott Type Beat \"NEON\"", text: { bpm: 142, bpm_source: "title" } },
+      { id: "j4", url: "https://www.tiktok.com/@x/video/1", status: "error", errorCode: "tiktok_login", error: "TikTok da questa connessione mostra i video solo a chi ha fatto il login.", title: "TikTok" },
+      { id: "j5", url: "https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC", status: "error", error: "Spotify, Apple Music, Deezer, Tidal e Amazon Music sono protetti (DRM): incolla il link YouTube o SoundCloud dello stesso brano." },
+      { id: "j6", url: "https://www.youtube.com/watch?v=N38jjmtztTE", status: "running", stage: "metadata" },
       { id: "j2", kind: "analyze", status: "running", label: "Analisi BPM e tonalità…", title: "Loop 04" }, { id: "j3", kind: "analyze", status: "queued", title: "Loop 05" }],
     history: h.includes("empty") ? [] : [
-      { id: "a", title: "[FREE] GUNNA X FUTURE TYPE BEAT \"HARDER” |  150 BPM • F# Minor", uploader: "kever", thumbnail: "https://i.ytimg.com/vi/r0x8ZKVkOMg/mqdefault.jpg", url: "u", file: "/x/a.wav", bpm: 150, key: K("F#m"),
+      { id: "a", title: "[FREE] GUNNA X FUTURE TYPE BEAT \"HARDER” |  150 BPM • F# Minor", uploader: "kever", thumbnail: "https://i.ytimg.com/vi/r0x8ZKVkOMg/mqdefault.jpg", url: "u", file: "/x/a.wav", bpm: 150, key: K("F#m"), match: h.includes("fit") ? { bpm: 140, semitones: 3, key: K("Am"), on: true } : undefined,
         text: { bpm: 150, key: K("F#m"), bpm_source: "title", key_source: "description", key_snippet: "Key: F# minor | Tempo: 130 BPM | Length: 1:54" },
         analysis: { bpm: 150, bpm_candidates: [{ bpm: 75 }, { bpm: 100 }], key: Object.assign(K("F#m"), { confidence: 0.9 }), duration: 114, peaks },
         description: "Key: F# minor | Tempo: 130 BPM\n\nThis beat is free for non-profit use only. Purchase: https://bsta.rs/abc" },
@@ -1267,9 +1437,11 @@ if (!hasJuce) {
 (async () => {
   S = await call("getState");
   setLanguage(S.lang || ((S.settings || {}).lang && S.settings.lang !== "auto" ? S.settings.lang : (navigator.language || "it").toLowerCase().startsWith("it") ? "it" : "en"));
-  if (location.hash.includes("lib")) view = "lib";
-  setView(view);
+  if (!hasJuce) { if (location.hash.includes("info")) pane = "info"; if (location.hash.includes("news")) pane = "news"; if (location.hash.includes("proj")) matchMode = "proj"; }
+  render();
+  if (document.fonts) document.fonts.ready.then(fitInk);
   checkClipboard();
+  if (!hasJuce && location.hash.includes("set")) openSettings();
   if (S.settings && !S.settings.onboarded && S.setup && S.setup.ok) setTimeout(startTour, 400);
   const st = !hasJuce && /step(\d)/.exec(location.hash);
   if (st) setTimeout(() => { tourIdx = Number(st[1]); showTour(); }, 900);

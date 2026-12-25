@@ -53,11 +53,21 @@ public:
     void setSettings (const juce::var& settings);
     void updateEngine();
     void runCheck();
+    void checkForUpdate (bool force);   // newer BeatGrab on GitHub?
+    void installUpdate();
+    void dismissUpdateNotice();
 
     juce::var findEntry (const juce::String& entryId) const;
     juce::var getSelectedEntry() const { return findEntry (selectedId); }
     juce::File getSettingsOutputDir() const;
     bool isItalian() const;   // effective UI language (settings "lang": auto / it / en)
+
+    // match a beat to the project (a stretched copy; the original stays as it is)
+    void matchEntry (const juce::String& entryId, double bpm, int semitones, const juce::var& key);
+    void setMatchOn (const juce::String& entryId, bool on);
+    void setProjectKey (const juce::String& key) { projectKey = key; notifyState(); }
+    double getHostBpm() const { return hostBpm.load(); }
+    static juce::File activeFile (const juce::var& entry);   // the matched copy when it's in use
 
     // preview
     void previewToggle (const juce::String& entryId);
@@ -70,7 +80,8 @@ public:
     static juce::File getHelperScript();
 
 private:
-    void timerCallback() override { syncFolder(); }
+    void timerCallback() override;
+    juce::var updateState() const;
     void loadIgnored();
     void saveIgnored();
     juce::StringArray ignoredFiles;   // removed from the library on purpose: sync skips them
@@ -84,6 +95,7 @@ private:
     juce::DynamicObject* findJob (const juce::String& jobId);
     juce::var setupInfo() const;
     void notifyState();
+    void dropMatch (const juce::var& entry, bool deleteFile);
     void emit (const juce::String& event, const juce::var& payload);
     juce::StringArray helperArgs (const juce::StringArray& extra) const;
 
@@ -99,12 +111,28 @@ private:
     juce::String currentJobId;
     std::unique_ptr<HelperTask> utilityTask;
 
+    // plugin updates
+    std::unique_ptr<HelperTask> updateTask;
+    juce::var updateInfo;            // last "app" event: version, available, restart, page
+    juce::String updateLabel, updateError;
+    int updatePct = -1;
+    bool justUpdated = false;        // first run of a new version: say so once
+    bool updateChecking = false, updateInstalling = false;
+    juce::uint32 lastUpdateCheck = 0;
+
+    // matching
+    std::unique_ptr<HelperTask> matchTask;
+    juce::String matchId, matchError, matchErrorCode;
+    juce::String projectKey;                 // saved with the project: hosts don't tell it
+    std::atomic<double> hostBpm { 0.0 };
+
     // preview player
     juce::AudioFormatManager formatManager;
     juce::TimeSliceThread readAheadThread { "BeatGrab preview" };
     std::unique_ptr<juce::AudioFormatReaderSource> readerSource;
     juce::AudioTransportSource transport;
     juce::String previewId;
+    juce::File previewFile;
     double previewLength = 0.0;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (BeatGrabProcessor)

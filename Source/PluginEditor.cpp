@@ -5,15 +5,21 @@ using namespace juce;
 
 namespace Palette
 {
-    const Colour bg      { 0xff0b0c10 };
-    const Colour panel   { 0xff17181d };
-    const Colour border  { 0xff2c2d34 };
-    const Colour text    { 0xfff4f2ee };
-    const Colour muted   { 0xffa3a39f };
-    const Colour accent  { 0xffffb547 };
+    const Colour silver { 0xffc9ced2 };
+    const Colour groove { 0xffa4abb1 };
+    const Colour grey   { 0xff454c53 };
+    const Colour ink    { 0xff14171a };
+    const Colour marker { 0xff1b2fd6 };
 }
 
-static constexpr int dragBarHeight = 64;
+static constexpr int dragBarHeight = 72;
+
+static Font barFont (float height)
+{
+    static const auto face = Typeface::createSystemTypefaceFor (BinaryData::InstrumentSansSemiBold_ttf,
+                                                                BinaryData::InstrumentSansSemiBold_ttfSize);
+    return Font (FontOptions (face).withHeight (height));
+}
 
 //==============================================================================
 DragBar::DragBar()
@@ -23,92 +29,91 @@ DragBar::DragBar()
 
 void DragBar::setEntry (const var& entry)
 {
+    const auto before = file;
+    file = File();
+    name = info = {};
+
     if (entry.isObject())
     {
-        file = File (entry["file"].toString());
-        title = file.getFileName();
-        auto k = entry["key"];
-        bpm = entry["bpm"].toString();
-        key = k.isObject() ? k["key"].toString() : String();
-        camelot = k.isObject() ? k["camelot"].toString() : String();
+        file = BeatGrabProcessor::activeFile (entry);
+        const bool matched = file != File (entry["file"].toString());
+        const auto source = matched ? entry["match"] : entry;
+        name = file.getFileNameWithoutExtension().upToLastOccurrenceOf (" - ", false, false);
+        const auto k = source["key"];
+        info = String ((double) source["bpm"]) + " BPM";
+        if (k.isObject())
+            info << ", " << k["key"].toString();
+        if (matched)
+            info = (italian ? "adattato: " : "matched: ") + info;
     }
-    else
+
+    ready = file.existsAsFile();
+    setMouseCursor (ready ? MouseCursor::DraggingHandCursor : MouseCursor::NormalCursor);
+
+    if (file != before && ready)   // another beat or version: the bar inks itself in again
     {
-        file = File();
-        title = bpm = key = camelot = {};
+        fill = 0.0f;
+        startTimerHz (60);
     }
-    setMouseCursor (file.existsAsFile() ? MouseCursor::DraggingHandCursor : MouseCursor::NormalCursor);
+    repaint();
+}
+
+void DragBar::timerCallback()
+{
+    fill += (1.0f - fill) * 0.2f;
+    if (fill > 0.995f)
+    {
+        fill = 1.0f;
+        stopTimer();
+    }
     repaint();
 }
 
 void DragBar::paint (Graphics& g)
 {
-    g.fillAll (Palette::bg);
+    g.fillAll (Palette::silver);
+    const auto bar = getLocalBounds().withTrimmedTop (4).withTrimmedBottom (12).reduced (12, 0);
 
-    auto area = getLocalBounds().toFloat().reduced (14.0f, 9.0f);
-    const bool active = file.existsAsFile();
-    const bool lit = active && (hover || dragging);
-
-    g.setColour (lit ? Palette::accent.withAlpha (0.10f) : Palette::panel);
-    g.fillRoundedRectangle (area, 14.0f);
-
-    Path outline;
-    outline.addRoundedRectangle (area.reduced (0.5f), 10.0f);
-    const float dashes[] = { 5.0f, 4.0f };
-    PathStrokeType stroke (1.2f);
-    Path dashed;
-    stroke.createDashedStroke (dashed, outline, dashes, 2);
-    g.setColour (lit ? Palette::accent : (active ? Palette::accent.withAlpha (0.45f) : Palette::border));
-    g.fillPath (dashed);
-
-    auto inner = area.reduced (16.0f, 0.0f);
-
-    // grip dots
-    auto grip = inner.removeFromLeft (18.0f);
-    g.setColour (active ? Palette::accent : Palette::muted.withAlpha (0.4f));
-    for (int r = 0; r < 3; ++r)
-        for (int c = 0; c < 2; ++c)
-            g.fillEllipse (grip.getX() + 2.0f + (float) c * 7.0f, grip.getCentreY() - 9.0f + (float) r * 7.0f, 3.5f, 3.5f);
-    inner.removeFromLeft (12.0f);
-
-    if (! active)
+    if (! ready)
     {
-        g.setColour (Palette::muted);
-        g.setFont (FontOptions().withHeight (14.0f));
-        g.drawText (italian ? "Scarica o seleziona un beat: poi trascinalo da qui nella Playlist di FL Studio"
-                            : "Download or pick a beat, then drag it from here into the FL Studio Playlist",
-                    inner, Justification::centredLeft, true);
+        g.setColour (Palette::groove);
+        g.drawRoundedRectangle (bar.toFloat().reduced (0.5f), 14.0f, 1.0f);
+        g.setColour (Palette::grey);
+        g.setFont (barFont (16.0f));
+        g.drawText (italian ? "Scarica o scegli un beat, poi trascinalo da qui nella Playlist"
+                            : "Download or pick a beat, then drag it from here into the Playlist",
+                    bar.reduced (18, 0), Justification::centredLeft, true);
         return;
     }
 
-    // right side chips
-    auto drawChip = [&] (const String& txt, Colour c)
+    Path shape;
+    shape.addRoundedRectangle (bar.toFloat(), 14.0f);
+    g.setColour (Palette::ink);
+    g.fillPath (shape);
     {
-        if (txt.isEmpty())
-            return;
-        Font f (FontOptions().withHeight (13.0f).withStyle ("Bold"));
-        const float w = GlyphArrangement::getStringWidth (f, txt) + 20.0f;
-        auto chip = inner.removeFromRight (w).withSizeKeepingCentre (w, 26.0f);
-        inner.removeFromRight (8.0f);
-        g.setColour (c.withAlpha (0.14f));
-        g.fillRoundedRectangle (chip, 7.0f);
-        g.setColour (c);
-        g.setFont (f);
-        g.drawText (txt, chip, Justification::centred);
-    };
-    drawChip (camelot, Palette::muted);
-    drawChip (key, Colour (0xffffd28a));
-    drawChip (bpm.isNotEmpty() ? bpm + " BPM" : String(), Palette::accent);
+        Graphics::ScopedSaveState state (g);
+        g.reduceClipRegion (bar.withWidth (roundToInt (fill * (float) bar.getWidth())));
+        g.setColour (hover || dragging ? Palette::marker.brighter (0.18f) : Palette::marker);
+        g.fillPath (shape);
+    }
 
-    auto top = inner.removeFromTop (inner.getHeight() * 0.5f);
-    g.setColour (Palette::text);
-    g.setFont (FontOptions().withHeight (14.5f).withStyle ("Bold"));
+    auto area = bar.reduced (18, 0);
+    g.setColour (Colours::white);
+
+    auto grip = area.removeFromLeft (12).toFloat();
+    const float spread = hover || dragging ? 8.0f : 6.0f;
+    for (int row = -1; row <= 1; ++row)
+        for (int col = 0; col < 2; ++col)
+            g.fillEllipse (grip.getX() + (float) col * 7.0f, grip.getCentreY() + (float) row * spread - 1.5f, 3.0f, 3.0f);
+    area.removeFromLeft (14);
+
+    g.setFont (barFont (16.0f));
+    const int w = jmin (area.getWidth() / 2, GlyphArrangement::getStringWidthInt (g.getCurrentFont(), info) + 4);
+    g.drawText (info, area.removeFromRight (w), Justification::centredRight, true);
+    area.removeFromRight (16);
     g.drawText (dragging ? (italian ? String::fromUTF8 ("Rilascia nella Playlist…") : String::fromUTF8 ("Drop it in the Playlist…"))
-                         : (italian ? "Trascina in FL Studio" : "Drag into FL Studio"),
-                top, Justification::bottomLeft, true);
-    g.setColour (Palette::muted);
-    g.setFont (FontOptions().withHeight (12.5f));
-    g.drawText (title, inner.withTrimmedTop (2.0f), Justification::topLeft, true);
+                         : (italian ? "Trascina " + name + " in FL Studio" : "Drag " + name + " into FL Studio"),
+                area, Justification::centredLeft, true);
 }
 
 void DragBar::mouseEnter (const MouseEvent&) { hover = true; repaint(); }
@@ -169,7 +174,7 @@ BeatGrabEditor::~BeatGrabEditor()
 
 void BeatGrabEditor::paint (Graphics& g)
 {
-    g.fillAll (Palette::bg);
+    g.fillAll (Palette::silver);
 }
 
 void BeatGrabEditor::resized()
@@ -192,6 +197,12 @@ void BeatGrabEditor::timerCallback()
     if (playing || wasPlaying)
         web.emitEventIfBrowserIsVisible ("preview", st);
     wasPlaying = playing;
+
+    if (const auto bpm = proc.getHostBpm(); std::abs (bpm - lastHostBpm) > 0.005)
+    {
+        lastHostBpm = bpm;
+        web.emitEventIfBrowserIsVisible ("host", bpm);
+    }
 }
 
 //==============================================================================
@@ -235,7 +246,7 @@ WebBrowserComponent::Options BeatGrabEditor::makeOptions()
         .withBackend (WebBrowserComponent::Options::Backend::webview2)
         .withWinWebView2Options (WebBrowserComponent::Options::WinWebView2 {}
                                      .withUserDataFolder (BeatGrabProcessor::getAppDir().getChildFile ("webview"))
-                                     .withBackgroundColour (Palette::bg)
+                                     .withBackgroundColour (Palette::silver)
                                      .withStatusBarDisabled())
         .withNativeIntegrationEnabled()
         .withKeepPageLoadedWhenBrowserIsHidden()
@@ -273,6 +284,25 @@ WebBrowserComponent::Options BeatGrabEditor::makeOptions()
             done ({});
         })
 
+        .withNativeFunction ("match", [this, str] (const Array<var>& a, NF done)
+        {
+            if (a.size() > 3)
+                proc.matchEntry (str (a, 0), (double) a[1], (int) a[2], a[3]);
+            done ({});
+        })
+
+        .withNativeFunction ("setMatchOn", [this, str] (const Array<var>& a, NF done)
+        {
+            proc.setMatchOn (str (a, 0), a.size() > 1 && (bool) a[1]);
+            done ({});
+        })
+
+        .withNativeFunction ("setProjectKey", [this, str] (const Array<var>& a, NF done)
+        {
+            proc.setProjectKey (str (a, 0));
+            done ({});
+        })
+
         .withNativeFunction ("clearLibrary", [this] (const Array<var>& a, NF done)
         {
             proc.clearLibrary (! a.isEmpty() && (bool) a[0]);
@@ -287,7 +317,7 @@ WebBrowserComponent::Options BeatGrabEditor::makeOptions()
 
         .withNativeFunction ("reveal", [this, str] (const Array<var>& a, NF done)
         {
-            File f (proc.findEntry (str (a, 0))["file"].toString());
+            auto f = BeatGrabProcessor::activeFile (proc.findEntry (str (a, 0)));
             if (f.exists())
                 f.revealToUser();
             done (f.exists());
@@ -354,6 +384,24 @@ WebBrowserComponent::Options BeatGrabEditor::makeOptions()
         .withNativeFunction ("updateEngine", [this] (const Array<var>&, NF done)
         {
             proc.updateEngine();
+            done ({});
+        })
+
+        .withNativeFunction ("checkUpdate", [this] (const Array<var>&, NF done)
+        {
+            proc.checkForUpdate (true);
+            done ({});
+        })
+
+        .withNativeFunction ("installUpdate", [this] (const Array<var>&, NF done)
+        {
+            proc.installUpdate();
+            done ({});
+        })
+
+        .withNativeFunction ("dismissUpdate", [this] (const Array<var>&, NF done)
+        {
+            proc.dismissUpdateNotice();
             done ({});
         })
 

@@ -21,7 +21,7 @@ try {
     & $uv venv -q --seed --allow-existing --python 3.12 (Join-Path $App "venv")
     if ($LASTEXITCODE -ne 0) { throw "uv venv failed ($LASTEXITCODE)" }
     $py = Join-Path $App "venv\Scripts\python.exe"
-    & $uv pip install -q --python $py -U "yt-dlp[default]" librosa numpy soundfile imageio-ffmpeg deno
+    & $uv pip install -q --python $py -U "yt-dlp[default,curl-cffi]" librosa numpy soundfile pedalboard imageio-ffmpeg deno
     if ($LASTEXITCODE -ne 0) { throw "pip install failed ($LASTEXITCODE)" }
     Copy-Item "engine\beatgrab_helper.py" (Join-Path $App "beatgrab_helper.py") -Force
 

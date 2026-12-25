@@ -5,7 +5,7 @@
 
 /** Native strip at the bottom of the window: the user drags the selected beat
     from here straight into the FL Studio Playlist (or any DAW / Finder). */
-class DragBar : public juce::Component
+class DragBar : public juce::Component, private juce::Timer
 {
 public:
     DragBar();
@@ -19,8 +19,12 @@ public:
     void mouseUp (const juce::MouseEvent&) override;
 
 private:
+    void timerCallback() override;
+
     juce::File file;
-    juce::String title, bpm, key, camelot;
+    juce::String name, info;
+    float fill = 1.0f;
+    bool ready = false;
     bool hover = false, dragging = false, italian = true;
 };
 
@@ -44,6 +48,7 @@ private:
     DragBar dragBar;
     std::unique_ptr<juce::FileChooser> chooser;
     bool wasPlaying = false;
+    double lastHostBpm = 0.0;
 
     // Declared last so it is destroyed first: its callbacks capture `this`.
     juce::WebBrowserComponent web;

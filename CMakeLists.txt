@@ -1,6 +1,9 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(BeatGrab VERSION 1.0.0)
+# The plugin compares this number with the latest GitHub release to offer updates.
+# Release builds pass the tag's version (see .github/workflows/release.yml).
+set(BEATGRAB_VERSION "1.1.0" CACHE STRING "Plugin version")
+project(BeatGrab VERSION ${BEATGRAB_VERSION})
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_OSX_DEPLOYMENT_TARGET "11.0" CACHE STRING "")
@@ -12,7 +15,7 @@ if(WIN32)
     set(BEATGRAB_COPY FALSE)   # Program Files needs admin: install.ps1 copies it
 else()
     set(BEATGRAB_FORMATS VST3 AU Standalone)
-    set(BEATGRAB_COPY TRUE)
+    option(BEATGRAB_COPY "Copy the plugin into the user's plugin folders after building" ON)
 endif()
 
 juce_add_plugin(BeatGrab
@@ -33,7 +36,7 @@ juce_add_plugin(BeatGrab
     AU_MAIN_TYPE kAudioUnitType_MusicDevice
     FORMATS ${BEATGRAB_FORMATS})
 
-juce_add_binary_data(BeatGrabUI SOURCES ui/index.html)
+juce_add_binary_data(BeatGrabUI SOURCES ui/index.html ui/fonts/InstrumentSans-SemiBold.ttf)
 
 target_sources(BeatGrab PRIVATE
     Source/HelperTask.cpp
