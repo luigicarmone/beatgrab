@@ -5,7 +5,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 ./build_ui.sh
-cmake -B build-universal -DCMAKE_BUILD_TYPE=Release -DBEATGRAB_COPY=OFF -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" \
+cmake -B build-universal -UBEATGRAB_VERSION -DCMAKE_BUILD_TYPE=Release -DBEATGRAB_COPY=OFF -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" \
   ${BEATGRAB_VERSION:+-DBEATGRAB_VERSION="$BEATGRAB_VERSION"} >/dev/null
 cmake --build build-universal --config Release -j "$(sysctl -n hw.ncpu)" --target BeatGrab_VST3 BeatGrab_AU
 

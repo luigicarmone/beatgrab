@@ -54,8 +54,10 @@ jobs:
         run: |
           python tools/build_ui.py
           $wvroot = Join-Path $env:USERPROFILE "AppData\Local\PackageManagement\NuGet\Packages"
-          $ver = if ($env:GITHUB_REF -match '^refs/tags/v(.+)$') { @("-DBEATGRAB_VERSION=$($Matches[1])") } else { @() }
-          cmake -B build -A x64 @ver "-DJUCE_WEBVIEW2_PACKAGE_LOCATION=$($wvroot -replace '\\','/')"
+          $cfg = @("-B", "build", "-A", "x64", "-DJUCE_WEBVIEW2_PACKAGE_LOCATION=$($wvroot -replace '\\','/')")
+          # The tag is the version the updater compares against. Keep $cfg an array: a splatted string is passed letter by letter.
+          if ($env:GITHUB_REF -match '^refs/tags/v(.+)$') { $cfg += "-DBEATGRAB_VERSION=$($Matches[1])" }
+          cmake @cfg
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           cmake --build build --config Release --target BeatGrab_VST3
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

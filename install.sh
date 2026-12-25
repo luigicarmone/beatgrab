@@ -37,7 +37,7 @@ say "Compilazione del plugin (VST3, AU, Standalone)"
 command -v cmake >/dev/null 2>&1 || brew install cmake
 [ -d JUCE ] || git clone --depth 1 --branch 8.0.10 https://github.com/juce-framework/JUCE.git JUCE
 ./build_ui.sh
-cmake -B build -DCMAKE_BUILD_TYPE=Release >/dev/null
+cmake -B build -UBEATGRAB_VERSION -DCMAKE_BUILD_TYPE=Release >/dev/null
 cmake --build build --config Release -j "$(sysctl -n hw.ncpu)"
 
 say "Fatto"
