@@ -1193,14 +1193,55 @@ def _update_state(**changes):
     return state
 
 
+def _busy_message(headers):
+    """GitHub allows 60 anonymous API calls an hour per connection, shared by everyone on it."""
+    import time
+    try:
+        wait = int(headers.get("Retry-After") or 0) or int(headers.get("X-RateLimit-Reset") or 0) - time.time()
+    except ValueError:
+        wait = 0
+    minutes = -(-int(wait) // 60)
+    if not 1 <= minutes <= 60:
+        return "GitHub è occupato: riprova più tardi."
+    return f"GitHub è occupato: riprova tra {minutes} minut{'o' if minutes == 1 else 'i'}."
+
+
+def _release_from_page(want):
+    """The latest release as the API describes it, read from the public pages, which don't count
+    towards the API limit. They show the same SHA-256; the release notes are left out."""
+    with _http(f"https://github.com/{REPO}/releases/latest") as r:
+        page = r.geturl()
+    m = re.fullmatch(re.escape(f"https://github.com/{REPO}/releases/tag/") + r"(v?\d+\.\d+(?:\.\d+)?)", page)
+    if not m:
+        raise RuntimeError("unexpected release page: " + page)
+    with _http(f"https://github.com/{REPO}/releases/expanded_assets/{m[1]}") as r:
+        html = r.read(1 << 20).decode("utf-8", "replace")
+    assets, path = [], f"/{REPO}/releases/download/{m[1]}/{want}"
+    if f'href="{path}"' in html:
+        row = html.split(f'href="{path}"', 1)[1].split("/releases/download/", 1)[0]   # up to the next file
+        sha = re.search(r"sha256:[0-9a-f]{64}\b", row)
+        assets = [{"name": want, "browser_download_url": "https://github.com" + path, "digest": sha[0] if sha else ""}]
+    return {"tag_name": m[1], "html_url": page, "assets": assets}
+
+
 def _latest_release(force=False):
     import time
+    import urllib.error
     state = _update_state()
     if not force and state.get("version") and 0 <= time.time() - state.get("checkedAt", 0) < _CHECK_EVERY:
         return state
-    with _http(f"https://api.github.com/repos/{REPO}/releases/latest") as r:
-        rel = json.load(r)
     want = "BeatGrab-windows.zip" if IS_WIN else "BeatGrab-mac.zip"
+    try:
+        with _http(f"https://api.github.com/repos/{REPO}/releases/latest") as r:
+            rel = json.load(r)
+    except urllib.error.HTTPError as e:
+        if e.code not in (403, 429):
+            raise
+        try:
+            rel = _release_from_page(want)
+        except Exception as e2:  # noqa: BLE001
+            print("release page:", e2, file=sys.stderr)
+            raise HelperError(_busy_message(e.headers), "github_busy") from e
     asset = next((a for a in rel.get("assets", []) if a.get("name") == want), None)
     version = _version(rel.get("tag_name"))
     if not asset or not version:

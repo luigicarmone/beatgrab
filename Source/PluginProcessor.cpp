@@ -534,7 +534,8 @@ void BeatGrabProcessor::checkForUpdate (bool force)
             if (type == "app")
                 updateInfo = ev;
             else if (type == "error" && force)   // a silent check that fails (offline) stays silent
-                updateError = String::fromUTF8 ("Non riesco a controllare gli aggiornamenti: verifica la connessione.");
+                updateError = ev["code"].toString() == "github_busy" ? ev["message"].toString()
+                                : String::fromUTF8 ("Non riesco a controllare gli aggiornamenti: verifica la connessione.");
         },
         [this] (int, bool)
         {

@@ -452,6 +452,7 @@ const EN = {
   "Aspetta la fine dei download in corso, poi aggiorna.": "Wait for the current downloads to finish, then update.",
   "Aggiornamento interrotto: riprova.": "The update was interrupted: try again.",
   "Non riesco a controllare gli aggiornamenti: verifica la connessione.": "I can't check for updates: check your connection.",
+  "GitHub è occupato: riprova più tardi.": "GitHub is busy: try again later.",
   "L'ultima versione su GitHub non ha un pacchetto per questo computer.": "The latest version on GitHub has no package for this computer.",
   "Aggiornamento non verificabile: scaricalo dalla pagina di GitHub.": "This update can't be verified: download it from the GitHub page.",
   "Il file scaricato è danneggiato: riprova.": "The downloaded file is damaged: try again.",
@@ -536,6 +537,7 @@ const EN = {
   "Beat di esempio": "Sample beat", "Esempio della guida": "Tour example", "Esempio": "Example",
 };
 const EN_PATTERNS = [
+  [/^GitHub è occupato: riprova tra (\d+) minut[oi]\.$/, (m) => `GitHub is busy: try again in ${m[1]} minute${m[1] === "1" ? "" : "s"}.`],
   [/^([+-]?\d+) semiton[oi](, qualità più bassa)?$/, (m) => `${m[1]} semitone${/^[+-]?1$/.test(m[1]) ? "" : "s"}${m[2] ? ", lower quality" : ""}`],
   [/^([+-]?\d+)% di velocità$/, (m) => `${m[1]}% speed`],
   [/^([\d.]+), (metà tempo|tempo doppio)$/, (m) => `${m[1]}, ${m[2] === "metà tempo" ? "half time" : "double time"}`],
