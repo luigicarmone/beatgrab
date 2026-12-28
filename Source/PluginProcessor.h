@@ -39,7 +39,7 @@ public:
     //==============================================================================
     // Everything below is called on the message thread.
 
-    /** The editor sets this to forward events ("state", "job", "preview", "toast") to the UI. */
+    /** The editor sets this to forward events ("state", "job", "preview", "notices", "toast") to the UI. */
     std::function<void (const juce::String& event, const juce::var& payload)> onUiEvent;
 
     juce::var getUiState();
@@ -56,6 +56,8 @@ public:
     void checkForUpdate (bool force);   // newer BeatGrab on GitHub?
     void installUpdate();
     void dismissUpdateNotice();
+    juce::var getNotices() const;       // announcements left on disk by the helper
+    void closeNotice (const juce::String& noticeId);
 
     juce::var findEntry (const juce::String& entryId) const;
     juce::var getSelectedEntry() const { return findEntry (selectedId); }

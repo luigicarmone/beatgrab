@@ -32,4 +32,5 @@ I beat "free" su YouTube di solito sono gratis solo per uso non commerciale:
 se pubblichi una canzone, compra la licenza dal producer (il plugin mostra le
 righe della descrizione che ne parlano).
 
+Guida: https://luigicarmone.com/beatgrab?lang=it
 Codice sorgente: https://github.com/luigicarmone/beatgrab

@@ -61,6 +61,19 @@ input::placeholder { color: var(--grey); opacity: 1; }
 .bar.new { background: linear-gradient(#3447e6, #3447e6) no-repeat left / var(--pct, 0%) 100%, var(--blue); color: #fff; animation: drop .4s var(--ease); }
 .bar.new .btn:hover { background: #ffffff26; }
 .bar.new .btn.white { background: #fff; color: var(--blue); }
+.bar.note { background: var(--ink); color: #fff; padding-left: 8px; animation: drop .4s var(--ease); }
+.bar.note img { width: 144px; height: 26px; border-radius: 4px; display: block; margin-right: 6px; }
+.bar.note .grow { padding-left: 4px; }
+.bar.note .grow span { color: #c4cad0; font-weight: 400; margin-left: 6px; }
+.bar.note .btn:hover, .bar.note .icon:hover { background: #ffffff26; }
+.bar.note .btn.accent, .bar.note .btn.accent:hover { background: var(--accent, #fff); color: var(--ink); }
+.promo { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 22px; align-items: start; }
+.promo.bare { grid-template-columns: minmax(0, 1fr); }
+.promo img { width: 100%; display: block; border-radius: 12px; }
+.pane .promo h3 { font-size: 18px; letter-spacing: -.01em; }
+.promo p + p { margin-top: 10px; }
+.promo .btn { margin: 16px 0 10px; }
+.promo small { display: block; font-size: 13px; color: var(--grey); }
 @keyframes drop { from { transform: translateY(-12px); opacity: 0; } }
 
 .main { display: grid; grid-template-columns: 324px minmax(0, 1fr); gap: 30px; padding: 0 20px; min-height: 0; }
@@ -229,7 +242,7 @@ select.f { appearance: none; -webkit-appearance: none; cursor: pointer; }
 .tour .btns .r { display: flex; }
 .tour .step { font-size: 12px; color: var(--grey); margin-bottom: 4px; }
 
-@media (max-width: 880px) { .main { grid-template-columns: 300px minmax(0, 1fr); gap: 18px; } .row { gap: 8px; grid-template-columns: 24px minmax(0, 1fr) 40px 40px 34px; } .row .d { display: none; } .steps { gap: 5px; } }
+@media (max-width: 880px) { .main { grid-template-columns: 300px minmax(0, 1fr); gap: 18px; } .row { gap: 8px; grid-template-columns: 24px minmax(0, 1fr) 40px 40px 34px; } .row .d { display: none; } .steps { gap: 5px; } .promo { grid-template-columns: 150px minmax(0, 1fr); gap: 16px; } .bar.note .grow span { display: none; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 </style>
 </head>
@@ -454,7 +467,7 @@ const EN = {
   "Non riesco a controllare gli aggiornamenti: verifica la connessione.": "I can't check for updates: check your connection.",
   "GitHub è occupato: riprova più tardi.": "GitHub is busy: try again later.",
   "L'ultima versione su GitHub non ha un pacchetto per questo computer.": "The latest version on GitHub has no package for this computer.",
-  "Aggiornamento non verificabile: scaricalo dalla pagina di GitHub.": "This update can't be verified: download it from the GitHub page.",
+  "Aggiornamento non verificabile: scaricalo da luigicarmone.com/beatgrab.": "This update can't be verified: download it from luigicarmone.com/beatgrab.",
   "Il file scaricato è danneggiato: riprova.": "The downloaded file is damaged: try again.",
   "Il pacchetto di aggiornamento è incompleto.": "The update package is incomplete.",
   "Per aggiornare serve il permesso di Windows: riprova e scegli Sì.": "Updating needs permission from Windows: try again and choose Yes.",
@@ -649,6 +662,7 @@ document.querySelectorAll("[data-ic]").forEach((el) => { el.outerHTML = ic(el.da
 let S = { jobs: [], history: [], settings: {}, setup: { ok: true }, preview: {} };
 let pane = "list";                       // right side: list, info (one beat's data) or news
 let showFullDesc = false;
+let notices = [];                        // announcements: { id, from, until, accent, strip, it, en }
 let lastClipboard = "", dismissedClip = "";
 let taps = [];
 let matchMode = "track", typedBpm = null, fullTime = false; // typedBpm: project tempo written by hand
@@ -658,6 +672,7 @@ on("state", (st) => { S = st; render(); });
 on("job", (job) => updateJob(job));
 on("preview", (p) => { S.preview = p; previewChanged(); });
 on("update", (u) => { S.update = u; renderUpdate(); });
+on("notices", (l) => { notices = l || []; renderUpdate(); renderPane(); });
 on("host", (bpm) => { S.hostBpm = bpm; renderMatch(); });
 on("toast", (t) => toast(t.text, t.kind));
 
@@ -693,13 +708,27 @@ const NEWS = [
   ["lock", "Errori che si capiscono", "Ogni errore dice cosa è successo e cosa puoi fare."],
   ["disc", "Un CD per ogni beat", "La copertina è stampata sul disco e gira mentre ascolti."],
 ];
+/* Announcements (notices/notices.json in the repository): a strip on top until it's closed, then only here. */
+const today = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
+const liveNotices = () => notices.filter((n) => n[LANG] && (!n.from || n.from <= today()) && (!n.until || today() <= n.until));
+function noticeBar() {
+  const s = S.settings || {}, n = s.onboarded && liveNotices().find((x) => !(s.closedNotices || []).includes(x.id));
+  if (!n) return "";
+  const w = n[LANG];
+  return `<div class="bar note" style="--accent:${esc(n.accent || "#fff")}">${n.strip ? `<img src="${esc(n.strip)}" alt="">` : ""}<b class="grow">${esc(w.title)}<span>${esc(w.text)}</span></b>
+    <button class="btn small accent" data-notice="${esc(n.id)}" data-act="noteopen">${esc(w.open)}</button><button class="icon tiny" data-notice="${esc(n.id)}" data-act="noteclose" title="Chiudi" aria-label="Chiudi">${ic("x")}</button></div>`;
+}
+function noticesHtml() {
+  return liveNotices().map((n) => { const w = n[LANG]; return `<section class="promo ${w.image ? "" : "bare"}">${w.image ? `<img src="${esc(w.image)}" alt="">` : ""}<div><h3>${esc(w.name || w.title)}</h3>
+    ${w.body.map((p) => `<p>${esc(p)}</p>`).join("")}<button class="btn dark" data-url="${esc(w.url)}">${ic("ext")}<span>${esc(w.go)}</span></button><small>${esc(w.small)}</small></div></section>`; }).join("");
+}
 function newsHtml() {
   const u = S.update || {};
   const head = `<div class="phead"><button class="icon" data-pane="list" title="Indietro" aria-label="Indietro">${ic("back")}</button>`;
   const next = u.available || u.installing || u.restart ? `<section><h3>${esc("Versione " + u.version)}</h3>
     ${u.notes ? `<div class="relnotes sel-text">${linkify(u.notes.replace(/^#+\s*/gm, "").replace(/\*\*/g, "").replace(/^\s*[*-]\s+/gm, "• "))}</div>` : `<p class="muted">Per questa versione non ci sono note.</p>`}
     <div style="margin-top:12px" class="updateBox">${updateBoxHtml()}</div></section>` : "";
-  return `<div class="pane">${head}<h2>Novità</h2></div>${next}
+  return `<div class="pane">${head}<h2>Novità</h2></div>${next}${noticesHtml()}
     <section style="padding-bottom:0"><h3 style="margin-bottom:10px">${esc("Versione " + (u.current || ""))}</h3></section>
     ${NEWS.map(([i, t, x]) => `<div class="newsitem">${ic(i)}<div><h3>${t}</h3><p>${x}</p></div></div>`).join("")}</div>`;
 }
@@ -712,7 +741,7 @@ function renderUpdate() {
   else if (u.restart) html = `<b class="grow">${esc(`La versione ${u.version} è installata: riavvia FL Studio per usarla.`)}</b>`;
   else if (u.available && (u.error || !quiet)) html = `<b class="grow">${esc(u.error || `È uscita la versione ${u.version} di BeatGrab.`)}</b>${b("news", "Cosa cambia")}${b("appupdate", u.error ? "Riprova" : "Aggiorna ora", "white")}${b("noticeoff", "Più tardi")}`;
   else if (u.justUpdated) html = `<b class="grow">${esc(`BeatGrab è aggiornato alla versione ${u.current}.`)}</b>${b("news", "Cosa cambia", "white")}${b("noticeoff", "Chiudi")}`;
-  put("#notice", html ? `<div class="bar new">${html}</div>` : "");
+  put("#notice", html ? `<div class="bar new">${html}</div>` : noticeBar());
   if (html) $("#notice .bar").style.setProperty("--pct", (u.installing ? Math.max(0, Number(u.pct) || 0) : 0) + "%");
   document.querySelectorAll(".updateBox").forEach((el) => { const h = updateBoxHtml(); if (el.dataset.raw !== h) { el.dataset.raw = h; el.innerHTML = h; } });
 }
@@ -1342,6 +1371,8 @@ document.addEventListener("click", async (ev) => {
     return;
   }
   if (t.id === "checkUpdate") return call("checkUpdate");
+  if (t.dataset.act === "noteopen") { setPane("news"); $("#pane").scrollTop = 0; return call("closeNotice", t.dataset.notice); }
+  if (t.dataset.act === "noteclose") return call("closeNotice", t.dataset.notice);
   if (t.dataset.act === "appupdate") return call("installUpdate");
   if (t.dataset.act === "noticeoff") return call("dismissUpdate");
   if (t.dataset.act === "tiktok") { openSettings(); $("#tiktokField").scrollIntoView({ block: "center" }); return; }
@@ -1410,6 +1441,8 @@ const Mock = {
     const st = this.state;
     if (name === "getState") return Promise.resolve(st);
     if (name === "select") { st.selectedId = params[0]; setTimeout(() => { S = st; render(); }); }
+    if (name === "getNotices") return Promise.resolve(location.hash.includes("note") ? [{ id: "demo", accent: "#ffd43b", it: { title: "Avviso di prova", text: "Come appare un annuncio", open: "Scopri", name: "Avviso", body: ["Testo dell'annuncio."], go: "Apri", url: "https://luigicarmone.com/", small: "Una nota." }, en: { title: "Test notice", text: "What an announcement looks like", open: "See it", name: "Notice", body: ["The announcement."], go: "Open", url: "https://luigicarmone.com/", small: "A note." } }] : []);
+    if (name === "closeNotice") { st.settings.closedNotices = [...(st.settings.closedNotices || []), params[0]]; setTimeout(() => { S = st; render(); }); }
     if (name === "readClipboard") return Promise.resolve("");
     if (name === "previewToggle") { st.preview = { id: params[0], playing: !st.preview.playing, position: 41, length: 114 }; return Promise.resolve(st.preview); }
     return Promise.resolve(null);
@@ -1450,6 +1483,7 @@ if (!hasJuce) {
 /* ============================================================ boot */
 (async () => {
   S = await call("getState");
+  notices = (await call("getNotices")) || [];
   setLanguage(S.lang || ((S.settings || {}).lang && S.settings.lang !== "auto" ? S.settings.lang : (navigator.language || "it").toLowerCase().startsWith("it") ? "it" : "en"));
   if (!hasJuce) { if (location.hash.includes("info")) pane = "info"; if (location.hash.includes("news")) pane = "news"; if (location.hash.includes("proj")) matchMode = "proj"; }
   render();

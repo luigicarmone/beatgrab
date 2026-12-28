@@ -405,6 +405,17 @@ WebBrowserComponent::Options BeatGrabEditor::makeOptions()
             done ({});
         })
 
+        .withNativeFunction ("getNotices", [this] (const Array<var>&, NF done)
+        {
+            done (proc.getNotices());
+        })
+
+        .withNativeFunction ("closeNotice", [this, str] (const Array<var>& a, NF done)
+        {
+            proc.closeNotice (str (a, 0));
+            done ({});
+        })
+
         .withNativeFunction ("recheck", [this] (const Array<var>&, NF done)
         {
             proc.runCheck();

@@ -1,0 +1,39 @@
+{
+  "notices": [
+    {
+      "id": "in-time",
+      "from": "2026-12-28",
+      "until": "2027-06-30",
+      "accent": "#ffd43b",
+      "strip": "in-time.svg",
+      "it": {
+        "title": "È uscito In Time",
+        "text": "Porta a tempo i tagli dei tuoi video in Premiere",
+        "open": "Scopri",
+        "image": "in-time-it.png",
+        "name": "In Time",
+        "body": [
+          "Usi un beat per un video? In Time trova i tagli che cadono fuori tempo con la canzone e ti dice di quanti fotogrammi.",
+          "Premi un pulsante e il taglio va sul beat. Finché non lo premi, il montaggio non viene toccato."
+        ],
+        "go": "Scarica In Time",
+        "url": "https://luigicarmone.com/in-time?lang=it",
+        "small": "Gratis, per Premiere 25.6 o successivo, Windows e Mac. È una versione di prova: usala su una copia del progetto."
+      },
+      "en": {
+        "title": "In Time is out",
+        "text": "Puts your Premiere cuts on the beat",
+        "open": "See it",
+        "image": "in-time-en.png",
+        "name": "In Time",
+        "body": [
+          "Using a beat in a video? In Time finds the cuts that miss the beat and tells you by how many frames.",
+          "Press a button and the cut moves onto the beat. Until you do, your edit stays untouched."
+        ],
+        "go": "Get In Time",
+        "url": "https://luigicarmone.com/in-time?lang=en",
+        "small": "Free, for Premiere 25.6 or later, Windows and Mac. This is a trial version: use it on a copy of your project."
+      }
+    }
+  ]
+}

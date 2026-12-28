@@ -30,4 +30,5 @@ Use
 "Free" beats on YouTube are usually free for non-commercial use only: if you release
 a song, buy the license from the producer (the plugin shows the description lines about it).
 
+Guide: https://luigicarmone.com/beatgrab?lang=en
 Source code: https://github.com/luigicarmone/beatgrab

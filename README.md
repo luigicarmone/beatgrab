@@ -9,6 +9,8 @@ fits the track to your project's tempo and key, and lets you drag it straight in
 
 ## Download
 
+**[Download and step-by-step install guide](https://luigicarmone.com/beatgrab?lang=en)**, or get the files directly:
+
 | | |
 |---|---|
 | **macOS** (Apple Silicon and Intel, VST3 + AU) | [BeatGrab-mac.zip](https://github.com/luigicarmone/beatgrab/releases/latest/download/BeatGrab-mac.zip) |
@@ -59,7 +61,7 @@ buy the license from the producer. The plugin shows the license lines it finds i
 
 **Incolli un link (YouTube, SoundCloud, Spotify, TikTok…), ti ritrovi il beat in FL Studio con BPM e tonalità, già a tempo con il progetto.**
 
-**Download:** [Mac](https://github.com/luigicarmone/beatgrab/releases/latest/download/BeatGrab-mac.zip) (Apple Silicon e Intel, VST3 + AU) ·
+**[Scarica e guida all'installazione](https://luigicarmone.com/beatgrab?lang=it)**, oppure i file diretti: [Mac](https://github.com/luigicarmone/beatgrab/releases/latest/download/BeatGrab-mac.zip) (Apple Silicon e Intel, VST3 + AU) ·
 [Windows](https://github.com/luigicarmone/beatgrab/releases/latest/download/BeatGrab-windows.zip) (64 bit, VST3)
 
 1. Estrai lo zip e fai doppio clic su **Install BeatGrab.command** (Mac) o **Install BeatGrab.bat** (Windows):
@@ -101,6 +103,11 @@ every installed copy (1.1 or later) offers the update. Keep `BEATGRAB_VERSION` i
   the plugin. Open it in a browser for mock data (`#en`, `#empty`, `#quiet`, `#play`, `#info`, `#news`, `#set`, `#tour`; combine them, as in `#quiet-en`), or run the plugin
   with `BEATGRAB_UI_DIR=$PWD/ui` to load it from disk without rebuilding.
 - `tools/make_fonts.py`: rebuilds the fonts. `tools/test_updater.py`: update test, run by the release workflow.
+- `notices/notices.json`: announcements shown inside the plugin (1.2 or later). Every copy reads it from the main branch along with
+  the update check, about every 6 hours: a push is enough, no release. Each notice has an `id` (once closed, that id never comes back), `from` and `until` dates,
+  an accent colour, an optional strip picture, and its words in `it` and `en`; leave a language out and those users don't see it.
+  Pictures sit next to the file (up to 400 KB). Links must go to luigicarmone.com or github.com/luigicarmone.
+  Before pushing: `python3 tools/test_notices.py` (Python 3.10 or later).
 - `packaging/`: installers and readme files that go into the release zips.
 
 License: MIT.

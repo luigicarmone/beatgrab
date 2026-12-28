@@ -533,6 +533,8 @@ void BeatGrabProcessor::checkForUpdate (bool force)
             const auto type = ev["type"].toString();
             if (type == "app")
                 updateInfo = ev;
+            else if (type == "notices")
+                emit ("notices", getNotices());
             else if (type == "error" && force)   // a silent check that fails (offline) stays silent
                 updateError = ev["code"].toString() == "github_busy" ? ev["message"].toString()
                                 : String::fromUTF8 ("Non riesco a controllare gli aggiornamenti: verifica la connessione.");
@@ -597,6 +599,26 @@ void BeatGrabProcessor::dismissUpdateNotice()
         updateError = {};
     }
     justUpdated = false;
+    notifyState();
+}
+
+var BeatGrabProcessor::getNotices() const
+{
+    return JSON::parse (getAppDir().getChildFile ("notices.json"))["notices"];
+}
+
+void BeatGrabProcessor::closeNotice (const String& noticeId)
+{
+    Array<var> closed;
+    if (auto* list = settings["closedNotices"].getArray())
+        closed = *list;
+
+    if (noticeId.isEmpty() || closed.contains (noticeId))
+        return;
+
+    closed.add (noticeId);
+    set (settings, "closedNotices", closed);
+    saveSettings();
     notifyState();
 }
 

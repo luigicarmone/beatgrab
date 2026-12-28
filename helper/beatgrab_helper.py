@@ -1258,7 +1258,71 @@ def _emit_app(state, current):
          available=newer and done != latest, restart=bool(done and cur and done > cur and done == latest))
 
 
+# ---------------------------------------------------------------- notices
+# Announcements shown in the plugin, written in notices/notices.json on the main branch (see README).
+NOTICES = f"https://raw.githubusercontent.com/{REPO}/main/notices/"
+_NOTICE_LINKS = ("https://luigicarmone.com/", f"https://github.com/{REPO.split('/')[0]}/")
+
+
+def _notice_image(name):
+    """A picture next to notices.json, as a data URI: the interface never loads anything from the network."""
+    import base64
+    if not re.fullmatch(r"[\w-]+\.(svg|png|jpg)", name or ""):
+        return ""
+    with _http(NOTICES + name) as r:
+        data = r.read((400 << 10) + 1)
+    if len(data) > 400 << 10:
+        raise ValueError("picture too big: " + name)
+    kind = {"svg": "svg+xml", "jpg": "jpeg"}.get(name.rsplit(".", 1)[1], "png")
+    return f"data:image/{kind};base64," + base64.b64encode(data).decode()
+
+
+def _read_notices(raw):
+    """Only what the interface needs, checked: text as text, links only to our own pages."""
+    out = []
+    for n in raw["notices"][:5]:
+        try:
+            item = {"id": str(n["id"])[:60], "from": str(n.get("from") or ""), "until": str(n.get("until") or ""),
+                    "accent": n["accent"] if re.fullmatch(r"#[0-9a-fA-F]{6}", str(n.get("accent"))) else "",
+                    "strip": _notice_image(n.get("strip"))}
+            for lang in ("it", "en"):
+                w = n.get(lang)
+                if not w:
+                    continue   # written in one language only: the others don't see it
+                if not str(w["url"]).startswith(_NOTICE_LINKS):
+                    raise ValueError("link not allowed: " + str(w["url"]))
+                item[lang] = {k: str(w.get(k) or "")[:400] for k in ("title", "text", "open", "name", "go", "url", "small")}
+                item[lang]["body"] = [str(p)[:600] for p in (w.get("body") or [])[:4]]
+                item[lang]["image"] = _notice_image(w.get("image"))
+            out.append(item)
+        except Exception as e:  # noqa: BLE001  (one bad notice doesn't hide the others)
+            print("notice:", repr(e), file=sys.stderr)
+    return out
+
+
+def _fetch_notices(force=False):
+    """Leaves them in notices.json, which the plugin reads. Offline, the last ones stay."""
+    import time
+    path = os.path.join(APP_DIR, "notices.json")
+    try:
+        with open(path, encoding="utf-8") as f:
+            if not force and 0 <= time.time() - json.load(f)["checkedAt"] < _CHECK_EVERY:
+                return
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    try:
+        with _http(NOTICES + "notices.json") as r:
+            raw = json.loads(r.read(64 << 10).decode("utf-8"))
+        with open(path + ".tmp", "w", encoding="utf-8") as f:
+            json.dump({"checkedAt": time.time(), "notices": _read_notices(raw)}, f)
+        os.replace(path + ".tmp", path)
+        emit("notices")
+    except Exception as e:  # noqa: BLE001
+        print("notices:", repr(e), file=sys.stderr)
+
+
 def cmd_app_check(current, force):
+    _fetch_notices(force)
     _emit_app(_latest_release(force), current)
 
 
@@ -1267,7 +1331,7 @@ def _download_release(state, tmp):
     import hashlib
     url, digest = state["url"], state["digest"]
     if not url.startswith(f"https://github.com/{REPO}/releases/download/") or not digest.startswith("sha256:"):
-        raise RuntimeError("Aggiornamento non verificabile: scaricalo dalla pagina di GitHub.")
+        raise RuntimeError("Aggiornamento non verificabile: scaricalo da luigicarmone.com/beatgrab.")
     path, sha, done, last = os.path.join(tmp, "update.zip"), hashlib.sha256(), 0, -1
     with _http(url) as r, open(path, "wb") as f:
         total = int(r.headers.get("Content-Length") or 0)
