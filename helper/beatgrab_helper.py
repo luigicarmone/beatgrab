@@ -602,8 +602,62 @@ def download_splice_preview(page_url: str, save_path: str) -> bool:
     return True
 
 
+def _splice_asset_data(page, page_url=""):
+    """The sample's embedded JSON object (bpm, key, chord_type...) from a Splice page."""
+    if not page:
+        return None
+    import json
+    m = re.search(r"/sounds/sample/([0-9a-f-]{16,})", page_url or "", re.I)
+    sample_id = m.group(1).lower() if m else ""
+    found = []
+
+    def walk(value, depth=0):
+        if depth > 8:
+            return
+        if isinstance(value, str):
+            s = value.strip()
+            if s[:1] in ("{", "["):
+                try:
+                    walk(json.loads(s), depth + 1)
+                except (TypeError, ValueError):
+                    pass
+        elif isinstance(value, dict):
+            if value.get("__typename") == "SampleAsset" or (
+                "bpm" in value and "key" in value and "chord_type" in value
+                and ("uuid" in value or "name" in value)
+            ):
+                found.append(value)
+            for v in value.values():
+                walk(v, depth + 1)
+        elif isinstance(value, list):
+            for v in value:
+                walk(v, depth + 1)
+
+    for m in re.finditer(r'<script[^>]*type=["\']application/json["\'][^>]*>(.*?)</script>',
+                         page, re.S | re.I):
+        try:
+            walk(json.loads(m.group(1)))
+        except (TypeError, ValueError):
+            pass
+    if sample_id:
+        for asset in found:
+            if str(asset.get("uuid", "")).lower() == sample_id:
+                return asset
+    return found[0] if found else None
+
+
+def _splice_page_key(asset):
+    if not asset:
+        return None
+    m = re.fullmatch(r"\s*([A-Ga-g])\s*([#♯b♭]?)\s*", str(asset.get("key") or ""))
+    if not m:
+        return None
+    parsed = _parse_key(m.group(1), m.group(2), asset.get("chord_type"))
+    return parsed[0] if parsed else None
+
+
 def _splice_sample_meta(page_url):
-    """Title/description/thumbnail for a Splice sample page."""
+    """Title/description/thumbnail plus page BPM/key for a Splice sample page."""
     import html as _html
     page = _splice_get_page(page_url)
 
@@ -629,12 +683,31 @@ def _splice_sample_meta(page_url):
         if not slug or re.fullmatch(r"[0-9a-f-]{16,}", slug, re.I):
             slug = "Splice sample"
         title = re.sub(r"[-_]+", " ", slug).strip().title() or "Splice sample"
+
+    asset = _splice_asset_data(page, page_url)
+    bpm = None
+    if asset and not isinstance(asset.get("bpm"), bool):
+        try:
+            val = float(asset.get("bpm"))
+            if 20 <= val <= 400:
+                bpm = int(val) if val.is_integer() else round(val, 2)
+        except (TypeError, ValueError):
+            pass
+    if bpm is None and page:
+        m = re.search(r'<dt[^>]*>\s*BPM\s*</dt>\s*<dd[^>]*>\s*(\d+(?:[.,]\d+)?)\s*</dd>', page, re.S | re.I)
+        if m:
+            val = float(m.group(1).replace(",", "."))
+            if 20 <= val <= 400:
+                bpm = int(val) if val.is_integer() else round(val, 2)
+
     return {
         "title": title,
         "description": meta("og:description", "description") or "",
         "thumbnail": meta("og:image"),
         "uploader": "Splice",
         "webpage_url": meta("og:url") or page_url,
+        "bpm": bpm,
+        "key": _splice_page_key(asset),
     }
 
 
@@ -918,6 +991,14 @@ def cmd_download(url, out_dir, fmt, tiktok_browser=None):
         emit("meta", id=None, title=title, uploader=uploader, description=description,
              thumbnail=info.get("thumbnail"), duration=None, webpage_url=webpage_url)
         text = parse_text(title, description)
+        if meta.get("bpm") is not None:
+            text["bpm"] = meta["bpm"]
+            text["bpm_source"] = "page"
+            text["bpm_snippet"] = None
+        if meta.get("key"):
+            text["key"] = meta["key"]
+            text["key_source"] = "page"
+            text["key_snippet"] = None
         emit("text_info", **{k: v for k, v in text.items() if v is not None})
         db = None
         if not (text.get("bpm") and text.get("key")) and song_query(title, info.get("artist"), info.get("track")):

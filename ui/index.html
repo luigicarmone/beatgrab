@@ -341,8 +341,8 @@ function siteName(u) { const h = linkHost(u); if (!h) return ""; const s = SITES
 const isMediaLink = (s) => isLink(s) && (SITES.some(([re]) => re.test(linkHost(s))) || /\.(mp3|wav|m4a|aac|flac|ogg|opus|aiff?|mp4|mov|webm)(\?\S*)?$/i.test(s.trim()));
 const isWin = () => S.platform === "windows";
 const closeBpm = (a, b) => Math.abs(a - b) <= 1.5;
-const SRC_WORD = { title: "titolo", description: "descrizione", filename: "nome file" };
-const fromWord = (src) => (src === "description" ? "Dalla descrizione" : "Dal " + (SRC_WORD[src] || "testo"));
+const SRC_WORD = { title: "titolo", description: "descrizione", filename: "nome file", page: "pagina" };
+const fromWord = (src) => (src === "description" ? "Dalla descrizione" : src === "page" ? "Dalla pagina" : "Dal " + (SRC_WORD[src] || "testo"));
 function linkify(text) { return esc(text).replace(/(https?:\/\/[^\s<]+)/g, (u) => `<a data-url="${u}">${u}</a>`); }
 function beatName(title) {
   title = title || "";
@@ -383,8 +383,8 @@ const EN = {
   "Tonalità compatibili: aprile in libreria": "Compatible keys: open them in the library",
   "Scelto da te": "Set by you", "Scelta da te": "Set by you", "Dal database": "From the database", "Dall'analisi audio": "From the audio analysis",
   "Analisi d'accordo": "Analysis agrees",
-  "Fonte": "Source", "Video": "Video", "Nome del file": "File name", "Database online": "Online database", "Analisi audio": "Audio analysis",
-  "non indicato": "not stated", "titolo": "title", "descrizione": "description", "nome file": "file name", "metà/doppio": "half/double", "relativa": "relative",
+  "Fonte": "Source", "Video": "Video", "Pagina": "Page", "Nome del file": "File name", "Database online": "Online database", "Analisi audio": "Audio analysis",
+  "non indicato": "not stated", "titolo": "title", "descrizione": "description", "pagina": "page", "nome file": "file name", "metà/doppio": "half/double", "relativa": "relative",
   "Le fonti non coincidono: ascolta prima di scegliere.": "The sources disagree: listen before you pick.",
   "Non torna?": "Not right?", "Tap tempo": "Tap tempo", "Torna ai valori rilevati": "Back to the detected values",
   "Batti a tempo mentre ascolti (anche col tasto T)": "Tap along while you listen (or press T)",
@@ -564,7 +564,7 @@ const EN_PATTERNS = [
   [/^BeatGrab è aggiornato alla versione ([\d.]+)\.$/, (m) => `BeatGrab has been updated to version ${m[1]}.`],
   [/^Aggiorna a ([\d.]+)$/, (m) => `Update to ${m[1]}`],
   [/^Versione ([\d.]+)$/, (m) => `Version ${m[1]}`],
-  [/^Dal(?:la)? (titolo|descrizione|nome file|testo)$/, (m) => "From the " + ({ titolo: "title", descrizione: "description", "nome file": "file name", testo: "text" })[m[1]]],
+  [/^Dal(?:la)? (titolo|descrizione|pagina|nome file|testo)$/, (m) => "From the " + ({ titolo: "title", descrizione: "description", pagina: "page", "nome file": "file name", testo: "text" })[m[1]]],
   [/^Dall'analisi \((\d+)%\)$/, (m) => `From the analysis (${m[1]}%)`],
   [/^Dall'analisi$/, () => "From the analysis"],
   [/^Analisi: (.+)$/, (m) => `Analysis: ${m[1]}`],
@@ -967,7 +967,7 @@ function verdict(e) {
     if (refKey && !same && !rel) keyBad = true;
     keyNote = rel ? "relativa" : (!refKey ? Math.round((num(ak.confidence) || 0) * 100) + "% sicura" : "");
   }
-  const srcLabel = e.local ? "Nome del file" : "Video";
+  const srcLabel = e.local ? "Nome del file" : (t.bpm_source === "page" || t.key_source === "page") ? "Pagina" : "Video";
   const dbRow = db ? `<tr><th>Database online</th>${db.found
       ? cell(fmtBpm(db.bpm), fmtBpm(db.bpm), "", false) + cell(db.key ? db.key.key_long : "", db.key ? db.key.key : "", "", false)
       : `<td class="none" colspan="2">non trovato${db.artist ? ` (${esc(db.artist)}: ${esc(db.track)})` : ""}</td>`}</tr>` : "";
