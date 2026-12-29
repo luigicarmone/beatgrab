@@ -31,20 +31,34 @@ void DragBar::setEntry (const var& entry)
 {
     const auto before = file;
     file = File();
-    name = info = {};
+    name = info = what = {};
 
     if (entry.isObject())
     {
         file = BeatGrabProcessor::activeFile (entry);
         const bool matched = file != File (entry["file"].toString());
         const auto source = matched ? entry["match"] : entry;
-        name = file.getFileNameWithoutExtension().upToLastOccurrenceOf (" - ", false, false);
         const auto k = source["key"];
-        info = String ((double) source["bpm"]) + " BPM";
+        StringArray values;
+        if ((double) source["bpm"] > 0.0)
+            values.add (String ((double) source["bpm"]) + " BPM");
         if (k.isObject())
-            info << ", " << k["key"].toString();
+            values.add (k["key"].toString());
+        info = values.joinIntoString (", ");
+
+        name = file.getFileNameWithoutExtension();
+        if (! values.isEmpty())   // the values close the file name; a one-shot has none
+            name = name.upToLastOccurrenceOf (" - ", false, false);
         if (matched)
             info = (italian ? "adattato: " : "matched: ") + info;
+
+        if (const auto stems = BeatGrabProcessor::stemNames (entry, italian); stems.isNotEmpty())
+            what = stems + (italian ? " di " : " of ");
+        const auto cut = BeatGrabProcessor::cutOf (entry);
+        if (cut.bars)
+            what = String (cut.count) + (italian ? " battute di " : cut.count == 1 ? " bar of " : " bars of ") + what;
+        else if (cut.any)
+            info = (italian ? "dal primo battere, " : "from the first downbeat, ") + info;
     }
 
     ready = file.existsAsFile();
@@ -112,7 +126,7 @@ void DragBar::paint (Graphics& g)
     g.drawText (info, area.removeFromRight (w), Justification::centredRight, true);
     area.removeFromRight (16);
     g.drawText (dragging ? (italian ? String::fromUTF8 ("Rilascia nella Playlist…") : String::fromUTF8 ("Drop it in the Playlist…"))
-                         : (italian ? "Trascina " + name + " in FL Studio" : "Drag " + name + " into FL Studio"),
+                         : (italian ? "Trascina " + what + name + " in FL Studio" : "Drag " + what + name + " into FL Studio"),
                 area, Justification::centredLeft, true);
 }
 
@@ -126,7 +140,10 @@ void DragBar::mouseDrag (const MouseEvent& e)
 
     dragging = true;
     repaint();
-    DragAndDropContainer::performExternalDragDropOfFiles ({ file.getFullPathName() }, false, this,
+    const auto handed = prepareFile ? prepareFile() : file;
+    if (onDragged)
+        onDragged();
+    DragAndDropContainer::performExternalDragDropOfFiles ({ handed.getFullPathName() }, false, this,
                                                           [safe = SafePointer<DragBar> (this)]
                                                           {
                                                               if (safe != nullptr)
@@ -157,6 +174,8 @@ BeatGrabEditor::BeatGrabEditor (BeatGrabProcessor& p)
             refreshDragBar();
     };
 
+    dragBar.prepareFile = [this] { return proc.fileToDrag (proc.getSelectedEntry()["id"].toString()); };
+    dragBar.onDragged = [this] { proc.markUsed (proc.getSelectedEntry()["id"].toString()); };
     refreshDragBar();
     web.goToURL (WebBrowserComponent::getResourceProviderRoot());
 
@@ -202,6 +221,7 @@ void BeatGrabEditor::timerCallback()
     {
         lastHostBpm = bpm;
         web.emitEventIfBrowserIsVisible ("host", bpm);
+        web.emitEventIfBrowserIsVisible ("sync", proc.syncState());
     }
 }
 
@@ -353,7 +373,7 @@ WebBrowserComponent::Options BeatGrabEditor::makeOptions()
 
         .withNativeFunction ("readClipboard", [] (const Array<var>&, NF done)
         {
-            done (SystemClipboard::getTextFromClipboard().trim().substring (0, 500));
+            done (SystemClipboard::getTextFromClipboard().trim().substring (0, 20000));   // may hold a list of links
         })
 
         .withNativeFunction ("chooseFolder", [this] (const Array<var>&, NF done)
@@ -372,6 +392,77 @@ WebBrowserComponent::Options BeatGrabEditor::makeOptions()
                                       }
                                       done (result.getFullPathName());
                                   });
+        })
+
+        .withNativeFunction ("relink", [this] (const Array<var>&, NF done)
+        {
+            chooser = std::make_unique<FileChooser> (proc.isItalian() ? "Dove sono finiti i beat?" : "Where are the beats now?",
+                                                     proc.getSettingsOutputDir());
+            chooser->launchAsync (FileBrowserComponent::openMode | FileBrowserComponent::canSelectDirectories,
+                                  [this, done] (const FileChooser& fc)
+                                  {
+                                      if (fc.getResult() != File())
+                                          proc.relink (fc.getResult());
+                                      done ({});
+                                  });
+        })
+
+        .withNativeFunction ("exportLibrary", [this] (const Array<var>&, NF done)
+        {
+            chooser = std::make_unique<FileChooser> (proc.isItalian() ? "Esporta la libreria" : "Export the library",
+                                                     File::getSpecialLocation (File::userDesktopDirectory).getChildFile ("BeatGrab.beatgrab"), "*.beatgrab");
+            chooser->launchAsync (FileBrowserComponent::saveMode | FileBrowserComponent::canSelectFiles | FileBrowserComponent::warnAboutOverwriting,
+                                  [this, done] (const FileChooser& fc)
+                                  {
+                                      const auto f = fc.getResult();
+                                      done (f == File() ? "" : proc.exportLibrary (f.withFileExtension ("beatgrab")) ? "ok" : "error");
+                                  });
+        })
+
+        .withNativeFunction ("importLibrary", [this] (const Array<var>&, NF done)
+        {
+            chooser = std::make_unique<FileChooser> (proc.isItalian() ? "Importa una libreria" : "Import a library",
+                                                     File::getSpecialLocation (File::userDesktopDirectory), "*.beatgrab");
+            chooser->launchAsync (FileBrowserComponent::openMode | FileBrowserComponent::canSelectFiles,
+                                  [this, done] (const FileChooser& fc)
+                                  {
+                                      done (fc.getResult() == File() ? var() : var (proc.importLibrary (fc.getResult())));
+                                  });
+        })
+
+        .withNativeFunction ("diagnostics", [this] (const Array<var>&, NF done) { done (proc.diagnostics()); })
+
+        .withNativeFunction ("installStems", [this] (const Array<var>&, NF done)
+        {
+            proc.installStems();
+            done ({});
+        })
+
+        .withNativeFunction ("separate", [this, str] (const Array<var>& a, NF done)
+        {
+            proc.separate (str (a, 0));
+            done ({});
+        })
+
+        .withNativeFunction ("cancelStems", [this] (const Array<var>&, NF done)
+        {
+            proc.cancelStems();
+            done ({});
+        })
+
+        .withNativeFunction ("setStemsOff", [this, str] (const Array<var>& a, NF done)
+        {
+            if (a.size() > 1)
+                proc.setStemsOff (str (a, 0), a[1]);
+            done ({});
+        })
+
+        .withNativeFunction ("revealStems", [this, str] (const Array<var>& a, NF done)
+        {
+            const File f (BeatGrabProcessor::stemsOf (proc.findEntry (str (a, 0)))["files"]["vocals"].toString());
+            if (f.existsAsFile())
+                f.revealToUser();
+            done ({});
         })
 
         .withNativeFunction ("setSettings", [this] (const Array<var>& a, NF done)
@@ -426,6 +517,35 @@ WebBrowserComponent::Options BeatGrabEditor::makeOptions()
         {
             proc.previewToggle (str (a, 0));
             done (proc.getPreviewState());
+        })
+
+        .withNativeFunction ("previewLoop", [this, str] (const Array<var>& a, NF done)
+        {
+            proc.previewLoop (str (a, 0));
+            done (proc.getPreviewState());
+        })
+
+        .withNativeFunction ("peaks", [this, str] (const Array<var>& a, NF done)
+        {
+            done (a.size() > 3 ? proc.peaks (str (a, 0), a[1], a[2], a[3]) : var (Array<var>()));
+        })
+
+        .withNativeFunction ("findGrid", [this, str] (const Array<var>& a, NF done)
+        {
+            proc.findGrid (str (a, 0));
+            done ({});
+        })
+
+        .withNativeFunction ("setSync", [this] (const Array<var>& a, NF done)
+        {
+            proc.setSync (! a.isEmpty() && (bool) a[0]);
+            done ({});
+        })
+
+        .withNativeFunction ("expand", [this, str] (const Array<var>& a, NF done)
+        {
+            proc.expandUrl (str (a, 0));
+            done ({});
         })
 
         .withNativeFunction ("previewSeek", [this, str] (const Array<var>& a, NF done)

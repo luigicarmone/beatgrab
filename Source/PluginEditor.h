@@ -10,6 +10,8 @@ class DragBar : public juce::Component, private juce::Timer
 public:
     DragBar();
     void setEntry (const juce::var& entry);
+    std::function<void()> onDragged;           // the file went somewhere
+    std::function<juce::File()> prepareFile;   // the file to hand over, cut if needed: called as the drag starts
     void setItalian (bool shouldBeItalian) { if (italian != shouldBeItalian) { italian = shouldBeItalian; repaint(); } }
 
     void paint (juce::Graphics&) override;
@@ -22,7 +24,7 @@ private:
     void timerCallback() override;
 
     juce::File file;
-    juce::String name, info;
+    juce::String name, info, what;
     float fill = 1.0f;
     bool ready = false;
     bool hover = false, dragging = false, italian = true;

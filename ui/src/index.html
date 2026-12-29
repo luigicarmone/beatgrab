@@ -85,7 +85,7 @@ input::placeholder { color: var(--grey); opacity: 1; }
 /* ------------------------------------------------------------ disc */
 .left { padding: 2px 2px 8px; margin: 0 -2px; }
 /* measured on the column itself, so a notice on top shrinks the disc instead of hiding the controls */
-@supports (container-type: size) { .left { container-type: size; } .disc { --disc: clamp(84px, calc(100cqh - 340px - var(--more, 0px)), 316px); } }
+@supports (container-type: size) { .left { container-type: size; } .disc { --disc: clamp(84px, calc(100cqh - 380px - var(--more, 0px)), 316px); } }
 .disc { width: var(--disc); height: var(--disc); margin: 0 auto; border-radius: 50%; position: relative; display: block; }
 .disc.in { animation: insert .6s var(--ease); }
 @keyframes insert { from { transform: translateX(-120%) rotate(-200deg); } }
@@ -127,7 +127,7 @@ canvas.wave { flex: 1; min-width: 0; height: 38px; display: block; cursor: point
 .mrow .n { font-size: 12px; line-height: 1.2; }
 .mrow b { font-size: 16px; }
 body:has(.mrow.half), body:has(.how) { --more: 56px; }
-@container (max-height: 470px) { body:has(.mrow.half) .disc, body:has(.how) .disc { display: none; } }   /* smallest window: the button comes first */
+@container (max-height: 510px) { body:has(.mrow.half) .disc, body:has(.how) .disc { display: none; } }   /* smallest window: the button comes first */
 .mrow.half { grid-template-columns: 58px minmax(0, 1fr); margin: 4px 0; }
 .f { height: 28px; border: 0; border-radius: 8px; background: var(--light); padding: 0 8px; font-weight: 600; outline-offset: 0; width: 100%; user-select: text; -webkit-user-select: text; }
 select.f { appearance: none; -webkit-appearance: none; cursor: pointer; }
@@ -144,10 +144,11 @@ select.f { appearance: none; -webkit-appearance: none; cursor: pointer; }
 .lhead.search .find { width: 210px; opacity: 1; padding: 0 14px; }
 .filters { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 0 0 10px 14px; animation: drop .3s var(--ease); }
 .filters .f { width: auto; height: 32px; }
+.filters select.f { max-width: 180px; }
 .filters input.f { width: 58px; }
 .filters .btn.on { background: var(--ink); color: #fff; }
 .rows { flex: 1; padding-bottom: 12px; }
-.row { display: grid; grid-template-columns: 24px minmax(0, 1fr) 42px 42px 38px 40px; gap: 12px; align-items: center; min-height: 42px; padding: 0 14px 0 10px; border-bottom: 1px solid var(--groove); border-radius: 0; cursor: pointer; transition: background .18s, color .18s, border-radius .18s; }
+.row { display: grid; grid-template-columns: 24px minmax(0, 1fr) 24px 42px 42px 38px 40px; gap: 12px; align-items: center; min-height: 42px; padding: 0 14px 0 10px; border-bottom: 1px solid var(--groove); border-radius: 0; cursor: pointer; transition: background .18s, color .18s, border-radius .18s; }
 .row > span { text-align: right; font-variant-numeric: tabular-nums; }
 .row .d, .row small { color: var(--grey); font-size: 13px; }
 .row .t { text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -194,6 +195,9 @@ select.f { appearance: none; -webkit-appearance: none; cursor: pointer; }
 .facts .val { font-weight: 600; }
 .facts .val:hover { text-decoration: underline; text-underline-offset: 3px; }
 .facts td.bad .val { color: var(--blue); text-decoration: underline wavy 1px; text-underline-offset: 3px; }
+.facts .packcell { display: flex; align-items: center; gap: 2px; flex-wrap: wrap; }
+.facts .chips { gap: 4px; }
+.facts .chips .btn { height: 26px; padding: 0 9px; font-size: 12px; }
 .mismatch { margin-top: 8px; color: var(--blue); font-weight: 600; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .chips .btn { background: var(--light); }
@@ -207,6 +211,78 @@ select.f { appearance: none; -webkit-appearance: none; cursor: pointer; }
 .newsitem p { color: var(--grey); }
 .relnotes { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.55; }
 
+/* ------------------------------------------------------------ favourites, tags, cut */
+.starred { color: var(--blue); }
+.starred .ic { fill: currentColor; }
+.row .rs { width: 24px; height: 28px; display: grid; place-items: center; color: var(--grey); opacity: .55; }
+.row .rs.starred { color: var(--blue); opacity: 1; }
+.row:hover .rs, .row .rs:focus-visible { opacity: 1; }
+.row.sel .rs { color: #fff; }
+.quick { display: flex; gap: 4px; margin: 8px 0 0; }
+.quick button { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; height: 32px; padding: 0 6px; border-radius: 16px; font-size: 13px; font-weight: 600; white-space: nowrap; transition: background .15s, color .15s; }
+.quick button:hover { background: var(--light); }
+.quick button.on { background: var(--light); color: var(--blue); }
+.kind { font: 400 18px/1.4 var(--marker); color: var(--blue); }
+.taglist { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+#quickTags { padding: 0 0 10px 14px; }
+#quickTags:empty { display: none; }
+.tag { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; border-radius: 14px; background: var(--light); font-size: 13px; transition: background .15s; }
+.tag:hover { background: #fff; }
+.tag.on { background: var(--ink); color: #fff; font-weight: 600; }
+.tag .ic { width: 12px; height: 12px; }
+input.tag { width: 96px; border: 0; user-select: text; -webkit-user-select: text; }
+.lab { font-size: 13px; color: var(--grey); }
+.ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ctl .seg button { min-width: 42px; }
+.ctl .val { font-weight: 600; text-align: center; font-variant-numeric: tabular-nums; }
+.big { position: relative; height: clamp(110px, calc(100vh - 470px), 230px); border-radius: 14px; background: var(--light); overflow: hidden; cursor: pointer; touch-action: none; }
+.big canvas, .over canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.pick { position: absolute; top: 0; bottom: 0; background: #1b2fd622; border: 2px solid var(--blue); border-radius: 8px; pointer-events: none; }
+.over { position: relative; height: 34px; margin-top: 8px; cursor: pointer; }
+.over .view { position: absolute; top: -2px; bottom: -2px; border: 1.5px solid var(--ink); border-radius: 6px; pointer-events: none; }
+.over .pick { border: 0; border-radius: 0; background: #1b2fd640; }
+.sw { width: 40px; height: 24px; border-radius: 12px; background: #7d858c; position: relative; flex: none; transition: background .15s; }
+.sw::after { content: ""; position: absolute; left: 3px; top: 3px; width: 18px; height: 18px; border-radius: 9px; background: #fff; transition: transform .2s var(--ease); }
+.sw.on { background: var(--blue); }
+.sw.on::after { transform: translateX(16px); }
+.lic { background: #fff; border-radius: 14px; padding: 14px 16px; }
+.lic dl { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 4px 12px; margin: 0 0 12px; }
+.lic dt { color: var(--grey); font-size: 13px; }
+.lic dd { margin: 0; overflow-wrap: anywhere; }
+.lic .btn:not(.dark) { background: var(--light); }
+.track { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto 44px; gap: 12px; align-items: center; width: 100%; min-height: 40px; padding: 0 4px; border-bottom: 1px solid var(--groove); text-align: left; }
+.track i { width: 20px; height: 20px; border-radius: 6px; border: 1.5px solid #7d858c; display: grid; place-items: center; color: #fff; }
+.track i .ic { display: none; width: 13px; height: 13px; stroke-width: 2.4; }
+.track.on i { background: var(--blue); border-color: var(--blue); }
+.track.on i .ic { display: block; }
+.track span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.track b { font-weight: 600; }
+.track small { color: var(--grey); font-size: 13px; text-align: right; }
+.kbd { display: inline-grid; place-items: center; min-width: 28px; height: 26px; padding: 0 8px; border-radius: 7px; background: #fff; font-weight: 600; font-size: 13px; }
+.keys { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 14px; font-size: 13px; }
+.keys div { display: flex; align-items: center; gap: 8px; }
+
+.opt { display: flex; align-items: center; gap: 14px; padding: 11px 0; border-top: 1px solid var(--groove); }
+.opt.col { display: block; }
+.opt.col > .seg, .opt.col > .taglist, .opt.col > .keys { margin-top: 8px; }
+.opt p { font-size: 13px; color: var(--grey); overflow-wrap: anywhere; }
+.opt.col .seg + p { margin-top: 8px; }
+.opt b { font-weight: 600; }
+.opt .btn { background: var(--light); }
+.opt .ctl { flex: none; flex-wrap: nowrap; }
+.filename { margin-top: 8px; padding: 8px 12px; border-radius: 8px; background: #fff; font-weight: 600; font-size: 13px; overflow-wrap: anywhere; }
+.tag:disabled { opacity: 1; }
+.stem { display: grid; grid-template-columns: 74px 34px 34px minmax(0, 1fr); gap: 8px; align-items: center; height: 74px; border-top: 1px solid var(--groove); }
+.stem b { font-weight: 600; font-size: 15px; }
+.stem svg { width: 100%; height: 46px; }
+.stem path { stroke: #454c53; stroke-width: .62; fill: none; }
+.stem.off svg { opacity: .3; }
+.stem .sq { width: 34px; height: 34px; border-radius: 10px; background: var(--light); font-weight: 600; font-size: 13px; }
+.stem .sq.on { background: var(--ink); color: #fff; }
+.meter.wait i { width: 30% !important; animation: slide 1.6s ease-in-out infinite alternate; }
+@keyframes slide { to { margin-left: 70%; } }
+@media (prefers-reduced-motion: reduce) { .meter.wait i { animation: none; } }
+
 /* ------------------------------------------------------------ empty */
 .blank .shine { opacity: .6; }
 .left .hello { margin-top: 18px; text-align: center; }
@@ -215,9 +291,6 @@ select.f { appearance: none; -webkit-appearance: none; cursor: pointer; }
 
 /* ------------------------------------------------------------ overlays */
 .scrim { position: fixed; inset: 0; z-index: 20; background: #14171a66; }
-.sheet { position: fixed; z-index: 21; inset: 0 0 0 auto; width: min(420px, 92vw); padding: 14px 24px 28px; overflow-y: auto; background: var(--silver); transition: transform .38s var(--ease), visibility .38s; }
-.sheet.closed { transform: translateX(100%); visibility: hidden; }
-.sheet h2 { font-size: 20px; letter-spacing: -.02em; }
 .field { padding: 16px 0; border-top: 1px solid var(--groove); }
 .field > h3 { font-size: 14px; font-weight: 600; margin-bottom: 6px; }
 .field p { color: var(--grey); font-size: 13px; margin-top: 8px; }
@@ -242,7 +315,7 @@ select.f { appearance: none; -webkit-appearance: none; cursor: pointer; }
 .tour .btns .r { display: flex; }
 .tour .step { font-size: 12px; color: var(--grey); margin-bottom: 4px; }
 
-@media (max-width: 880px) { .main { grid-template-columns: 300px minmax(0, 1fr); gap: 18px; } .row { gap: 8px; grid-template-columns: 24px minmax(0, 1fr) 40px 40px 34px; } .row .d { display: none; } .steps { gap: 5px; } .promo { grid-template-columns: 150px minmax(0, 1fr); gap: 16px; } .bar.note .grow span { display: none; } }
+@media (max-width: 880px) { .main { grid-template-columns: 300px minmax(0, 1fr); gap: 18px; } .row { gap: 8px; grid-template-columns: 24px minmax(0, 1fr) 24px 40px 40px 34px; } .row .d { display: none; } .steps { gap: 5px; } .promo { grid-template-columns: 150px minmax(0, 1fr); gap: 16px; } .bar.note .grow span { display: none; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 </style>
 </head>
@@ -252,7 +325,7 @@ select.f { appearance: none; -webkit-appearance: none; cursor: pointer; }
     <div class="logo"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill-rule="evenodd" d="M24 2A22 22 0 1 0 45.6 28.3 5.5 5.5 0 0 1 38.4 22.4 5.5 5.5 0 0 1 36.5 13 5.5 5.5 0 0 1 32 3.5 22 22 0 0 0 24 2zM24 17.5a6.5 6.5 0 1 1 0 13 6.5 6.5 0 0 1 0-13z"/></svg>beatgrab</div>
     <form class="link" id="linkForm" autocomplete="off">
       <span data-ic="link"></span>
-      <input id="url" type="text" spellcheck="false" aria-label="Link" placeholder="Incolla un link: YouTube, SoundCloud, Spotify, TikTok…">
+      <input id="url" type="text" spellcheck="false" aria-label="Link" placeholder="Incolla uno o più link, anche una playlist">
       <button type="button" class="icon tiny" id="paste" title="Incolla" aria-label="Incolla"><span data-ic="paste"></span></button>
     </form>
     <button type="submit" form="linkForm" class="btn dark" id="go" style="height:42px;border-radius:21px"><span data-ic="down"></span><span>Scarica</span></button>
@@ -262,7 +335,7 @@ select.f { appearance: none; -webkit-appearance: none; cursor: pointer; }
       <button class="icon" id="openSettings" title="Impostazioni" aria-label="Impostazioni"><span data-ic="gear"></span></button>
     </div>
   </header>
-  <div role="status"><div id="notice"></div><div id="hint"></div></div>
+  <div role="status"><div id="notice"></div><div id="hint"></div><div id="asks"></div></div>
   <div class="main">
     <section class="left scroll" id="left" aria-label="Beat"><div id="beat"></div><div id="match"></div></section>
     <section class="right">
@@ -270,7 +343,7 @@ select.f { appearance: none; -webkit-appearance: none; cursor: pointer; }
       <div class="right grow" id="listPane">
         <div class="lhead" id="lhead">
           <b id="libCount"></b>
-          <input class="find" id="libSearch" type="text" placeholder="Cerca titolo o artista" aria-label="Cerca titolo o artista">
+          <input class="find" id="libSearch" type="text" placeholder="Cerca titolo, artista, pack, tag" aria-label="Cerca titolo, artista, pack, tag">
           <button class="icon" id="searchBtn" title="Cerca" aria-label="Cerca"><span data-ic="search"></span></button>
           <button class="icon" id="filterBtn" title="Filtri" aria-label="Filtri"><span data-ic="filter"></span></button>
         </div>
@@ -278,10 +351,15 @@ select.f { appearance: none; -webkit-appearance: none; cursor: pointer; }
           <input class="f" id="bpmMin" inputmode="numeric" placeholder="min" aria-label="BPM min"><input class="f" id="bpmMax" inputmode="numeric" placeholder="max" aria-label="BPM max"><span class="muted">BPM</span>
           <select class="f" id="keySel" aria-label="Tonalità"></select>
           <button class="btn small plain" id="compatBtn" title="Mostra i beat in tonalità compatibili (ruota di Camelot) con quello selezionato">Compatibili</button>
+          <select class="f hidden" id="catSel" aria-label="Tipo"><option value="">Tutti i tipi</option><option value="loop">Loop</option><option value="one-shot">One-shot</option></select>
+          <select class="f hidden" id="genreSel" aria-label="Genere"></select>
+          <select class="f hidden" id="packSel" aria-label="Pack"></select>
+          <select class="f hidden" id="tagSel" aria-label="Tag"></select>
           <select class="f" id="sortSel" aria-label="Ordine"><option value="new">Più recenti</option><option value="bpm">BPM</option><option value="key">Camelot</option><option value="name">Nome</option></select>
           <button class="icon tiny" id="syncBtn" title="Aggiorna cartella" aria-label="Aggiorna cartella"><span data-ic="retry"></span></button>
           <button class="icon tiny" id="clearAll" title="Elimina tutto" aria-label="Elimina tutto"><span data-ic="trash"></span></button>
         </div>
+        <div class="taglist" id="quickTags"></div>
         <div class="rows scroll" id="rows"></div>
       </div>
       <div class="grow scroll hidden" id="pane"></div>
@@ -290,7 +368,6 @@ select.f { appearance: none; -webkit-appearance: none; cursor: pointer; }
 </div>
 
 <div class="scrim hidden" id="scrim"></div>
-<aside class="sheet closed" id="sheet" aria-label="Impostazioni"></aside>
 <div class="modal hidden" id="modal" role="dialog" aria-modal="true"></div>
 <div class="toasts" id="toasts" role="status"></div>
 <div class="dropzone hidden" id="dropzone">Rilascia il link per scaricarlo</div>
@@ -362,6 +439,73 @@ const EN = {
   "Incolla": "Paste", "Scarica": "Download", "Impostazioni": "Settings", "Apri la cartella dei beat": "Open the beats folder",
   "Incolla un link: YouTube, SoundCloud, TikTok, Instagram, file audio…": "Paste a link: YouTube, SoundCloud, TikTok, Instagram, audio files…",
   "Hai un link negli appunti.": "There's a link on your clipboard.", "Apri la pagina originale": "Open the original page", "Scaricalo": "Download it", "Ignora": "Ignore",
+  "Incolla uno o più link, anche una playlist": "Paste one or more links, or a playlist",
+  "File": "Files", "Accessi": "Logins", "Libreria": "Library", "Stem": "Stems", "Aiuto": "Help", "Formato": "Format", "Nome dei file": "File names",
+  "Titolo": "Title", "Tonalità": "Key",
+  "Scrivi i dati dentro i file": "Write the details into the files", "BPM, tonalità, produttore, link, licenza e copertina: li leggono anche altri programmi.": "BPM, key, producer, link, licence and cover: other programs read them too.",
+  "Prepara i loop WAV": "Prepare WAV loops", "Tempo e punti di loop scritti nel file, nei loop e nelle battute che tagli.": "Tempo and loop points written into loops and into the bars you cut.",
+  "Correggi anche il nome": "Fix the name too", "Quando cambi BPM o tonalità. I file già trascinati in un progetto restano come sono.": "When you change BPM or key. Files already dragged into a project stay as they are.",
+  "Browser da cui leggere il login": "Browser to read the login from", "Serve solo per i siti accesi qui sotto, e solo quando un link chiede l'accesso.": "Only for the sites switched on below, and only when a link asks you to sign in.",
+  "Spesso mostra i video solo a chi ha fatto il login.": "It often shows videos only to people who are signed in.", "Per reel e post che chiedono l'accesso.": "For reels and posts that ask you to sign in.",
+  "Per i limiti di età. YouTube può bloccare gli account usati così: meglio uno secondario.": "For age limits. YouTube can block accounts used this way: better a second one.",
+  "Scegli anche il browser da cui leggere il login.": "Also choose the browser to read the login from.",
+  "Cambia": "Change", "Ricollega i file spostati": "Reconnect moved files", "Scegli la nuova cartella: ritrovo i beat dal nome e dal suono.": "Choose the new folder: I find the beats by name and by sound.", "Ricollega": "Reconnect", "Cerco i beat in questa cartella…": "Looking for the beats in this folder…",
+  "Esporta la libreria": "Export the library", "Preferiti, tag, note e correzioni in un solo file. L'audio resta nella cartella.": "Favourites, tags, notes and corrections in one file. The audio stays in the folder.", "Esporta": "Export",
+  "Importa una libreria": "Import a library", "Si aggiunge a quella che hai, senza doppioni.": "It's added to yours, without duplicates.", "Importa": "Import",
+  "Libreria esportata": "Library exported", "Non sono riuscito a scrivere il file: scegli un'altra cartella.": "I couldn't write the file: choose another folder.", "Questo file non è una libreria di BeatGrab.": "This file isn't a BeatGrab library.", "Nessun beat nuovo: li avevi già tutti.": "Nothing new: you already had them all.",
+  "Motore per gli stem": "Stem engine", "Si scarica a parte, solo se lo vuoi. Occupa circa 1 GB.": "A separate download, only if you want it. It takes about 1 GB.", "Installato.": "Installed.", "Installa": "Install", "Reinstalla": "Reinstall",
+  "Separa appena scaricato": "Separate after downloading", "Altrimenti parte quando lo chiedi tu, da Stem.": "Otherwise it starts when you ask, from Stems.",
+  "Copia la diagnostica": "Copy diagnostics", "Versioni, sistema e ultimi errori, senza link né nomi dei tuoi file.": "Versions, system and latest errors, without links or your file names.", "Copia": "Copy", "Diagnostica copiata": "Diagnostics copied",
+  ". Se YouTube smette di scaricare, di solito basta aggiornarlo.": ". If YouTube stops downloading, updating it usually helps.",
+  "Voce": "Vocals", "Batteria": "Drums", "Basso": "Bass", "Melodia": "Melody", "Mostra i file": "Show the files", "Spegni": "Mute", "Solo questo": "Only this one",
+  "Preparo il motore per gli stem…": "Setting up the stem engine…", "Scarico il motore per gli stem…": "Downloading the stem engine…", "Scarico il modello…": "Downloading the model…", "Puoi continuare a usare BeatGrab.": "You can keep using BeatGrab.",
+  "Preparo la separazione…": "Getting ready to separate…", "Separo voce, batteria, basso e melodia…": "Separating vocals, drums, bass and melody…",
+  "Voce, batteria, basso e melodia in quattro file separati.": "Vocals, drums, bass and melody in four separate files.", "Serve un motore a parte: occupa circa 1 GB e si scarica una volta sola.": "It needs its own engine: about 1 GB, downloaded once.",
+  "Separo la versione adattata, che è quella in uso.": "I'll separate the matched version, the one in use.", "Senza una scheda grafica adatta può volerci qualche minuto.": "Without a suitable graphics card it can take a few minutes.",
+  "Separa": "Separate", "Aspetto l'altro beat…": "Waiting for the other beat…", "Almeno uno deve restare acceso.": "At least one has to stay on.",
+  "Ascolti e trascini quello che resta acceso, in un solo file. Per averli tutti e quattro separati usa “Mostra i file”.": "You hear and drag whatever is on, as one file. To get all four separately use “Show the files”.",
+  "Per gli stem servono 3 GB liberi sul disco: fai spazio e riprova.": "Stems need 3 GB of free disk space: make room and try again.", "Non sono riuscito a preparare il motore per gli stem: riprova.": "I couldn't set up the stem engine: try again.",
+  "Non sono riuscito a scaricare il motore per gli stem: controlla la connessione e riprova.": "I couldn't download the stem engine: check your connection and try again.", "Non sono riuscito a scaricare il modello per gli stem: controlla la connessione e riprova.": "I couldn't download the stem model: check your connection and try again.",
+  "Non sono riuscito a separare la traccia: riprova.": "I couldn't separate the track: try again.",
+  "Tieni entrambi": "Keep both", "Togli il nuovo": "Remove the new one", "Ho ripreso il download rimasto a metà.": "Picked up the unfinished download.", "Annullalo": "Cancel it", "Annullali": "Cancel them",
+  "Aspetta la fine dei lavori in corso, poi aggiorna.": "Wait for the current work to finish, then update.",
+  "Voce, batteria, basso e melodia: scegli cosa tenere e trascini solo quello.": "Vocals, drums, bass and melody: choose what to keep and drag just that.",
+  "File in ordine": "Tidy files", "Formati WAV 24, AIFF e FLAC, nomi a scelta, copertina e dati dentro i file.": "WAV 24, AIFF and FLAC, names your way, cover and details inside the files.",
+  "Segui FL": "Follow FL", "Taglia": "Cut", "Preferiti": "Favourites", "Preferito": "Favourite", "Tutti": "All",
+  "Aggiungi ai preferiti": "Add to favourites", "Togli dai preferiti": "Remove from favourites",
+  "Parte e si ferma insieme a FL Studio": "Starts and stops together with FL Studio",
+  "Adesso premi play in FL Studio: il beat parte con il progetto.": "Now press play in FL Studio: the beat starts with the project.",
+  "Il beat e il progetto hanno tempi diversi: adatta prima la traccia.": "The beat and the project run at different tempos: fit the track first.",
+  "Cerco le battute, un attimo…": "Finding the bars, one moment…", "Preparo il beat, un attimo…": "Getting the beat ready, one moment…",
+  "battute": "bars", "battuta": "bar", "Battute": "Bars", "Traccia intera": "Whole track", "tutta": "all", "Ascolta in loop": "Play as a loop", "Ferma il loop": "Stop the loop",
+  "Una battuta indietro": "One bar back", "Una battuta avanti": "One bar on", "Primo battere": "First downbeat",
+  "Il file che trascini parte da qui: lo appoggi sulla griglia e va a tempo.": "The file you drag starts here: drop it on the grid and it's in time.",
+  "Trascina la traccia dal primo battere": "Drag the track from the first downbeat",
+  "Un quarto indietro": "One beat back", "Un quarto avanti": "One beat on", "5 millisecondi indietro": "5 milliseconds back", "5 millisecondi avanti": "5 milliseconds on",
+  "Quarto": "Beat", "È questo": "It's this one", "Mentre suona, premi sul primo battere di una battuta": "While it plays, press on the first beat of a bar",
+  "Premi play, poi “È questo” quando senti il primo battere.": "Press play, then “It's this one” when you hear the downbeat.",
+  "Primo battere spostato": "First downbeat moved",
+  "Il tempo di questa canzone cambia: su una griglia fissa può scivolare.": "This song's tempo changes: it may drift on a steady grid.",
+  "Non sono sicuro del primo battere: ascolta il loop e, se serve, spostalo.": "I'm not sure about the first downbeat: play the loop and move it if needed.",
+  "È più corto di una battuta: non c'è niente da tagliare.": "It's shorter than one bar: there's nothing to cut.",
+  "Non sono riuscito a trovare le battute: riprova.": "I couldn't find the bars: try again.",
+  "Non sono riuscito a tagliare il file: trascino quello intero.": "I couldn't cut the file: dragging the whole one.",
+  "Per tagliare a battute mi servono i BPM.": "I need the BPM to cut by bars.",
+  "È un suono singolo: niente tempo, niente loop. Trascinalo nel Channel Rack.": "It's a single sound: no tempo, no loop. Drag it into the Channel Rack.",
+  "In realtà è un loop": "It's actually a loop", "In realtà è un one-shot": "It's actually a one-shot",
+  "Tag e note": "Tags and notes", "Nuovo tag": "New tag", "Nota": "Note", "Scrivi una nota": "Write a note", "Togli il tag": "Remove the tag",
+  "Produttore": "Producer", "Dalla descrizione": "From the description", "Acquisto": "Buy", "Copia i crediti": "Copy the credits", "Ho comprato la licenza": "I bought the licence", "Licenza comprata": "Licence bought",
+  "Leggo la playlist…": "Reading the playlist…", "Nessuno": "None", "già in libreria": "already in your library", "Scegli almeno un brano": "Pick at least one track",
+  "In questa playlist non ho trovato brani da scaricare.": "I found nothing to download in this playlist.", "Non sono riuscito a leggere la playlist: riprova.": "I couldn't read the playlist: try again.",
+  "Scorciatoie": "Shortcuts", "Spazio": "Space", "Canc": "Del", "Ascolta o ferma": "Play or stop", "Loop delle battute": "Loop the bars", "Adatta al progetto": "Fit to the project", "Rimuovi": "Remove", "Torna alla libreria": "Back to the library",
+  "Sulla griglia": "On the grid", "BeatGrab trova il primo battere: il beat che trascini è già allineato.": "BeatGrab finds the first downbeat: the beat you drag is already lined up.",
+  "Solo le battute che vuoi": "Only the bars you want", "Scegli 4, 8 o 16 battute, le ascolti in loop e trascini quelle.": "Pick 4, 8 or 16 bars, hear them loop and drag just those.",
+  "Premi play in FL Studio e il beat suona insieme al progetto.": "Press play in FL Studio and the beat plays with the project.",
+  "Preferiti, tag e note": "Favourites, tags and notes", "Per ritrovare i beat giusti e ricordarti cosa ci volevi fare.": "To find the right beats again and remember your plan for them.",
+  "Playlist intere": "Whole playlists", "Incolli il link di una playlist e scegli quali brani scaricare.": "Paste a playlist link and choose which tracks to download.",
+  "Questo beat è già in libreria.": "This beat is already in your library.", "Mostralo": "Show it", "Scarica di nuovo": "Download again", "troppo corto": "too short",
+  "Senza BPM non posso adattarla. Se è un loop, trovalo con Tap tempo dai tre puntini.": "I can't fit it without a BPM. If it's a loop, find it with Tap tempo under the three dots.",
+  "In questo file non c'è audio.": "There's no audio in this file.",
   "Incolla prima un link.": "Paste a link first.", "Gli appunti sono vuoti.": "The clipboard is empty.",
   "Negli appunti non c'è un link.": "There's no link on the clipboard.",
   "Rilascia il link per scaricarlo": "Drop the link to download it",
@@ -390,8 +534,13 @@ const EN = {
   "Batti a tempo mentre ascolti (anche col tasto T)": "Tap along while you listen (or press T)",
   "Nella descrizione": "In the description", "Licenza": "License", "Descrizione completa": "Full description", "Nascondi descrizione": "Hide description",
   "Ascolta": "Play", "Pausa": "Pause",
-  "Cerca titolo o artista": "Search title or artist", "Tutte le tonalità": "All keys", "Compatibili": "Compatible",
+  "Cerca titolo, artista, pack, tag": "Search title, artist, pack, tag", "Tutte le tonalità": "All keys", "Compatibili": "Compatible",
   "Mostra i beat in tonalità compatibili (ruota di Camelot) con quello selezionato": "Show beats in keys compatible with the selected one (Camelot wheel)",
+  "Tutti i tipi": "All types", "Tutti i generi": "All genres", "Tutti i pack": "All packs", "Tutti i tag": "All tags",
+  "Tipo": "Type", "Genere": "Genre", "Generi": "Genres", "Autore": "Creator", "Dati da Splice": "Splice details",
+  "Apri il pack su Splice": "Open the pack on Splice", "Mostra i beat di questo pack": "Show beats from this pack",
+  "Mostra i beat di questo tipo": "Show beats of this type", "Mostra i beat di questo genere": "Show beats in this genre",
+  "Mostra i beat con questo tag": "Show beats with this tag",
   "Più recenti": "Newest", "Nome": "Name", "Aggiorna cartella": "Rescan folder", "Elimina tutto": "Delete all",
   "Nessun beat con questi filtri.": "No beats match these filters.",
   "La libreria è vuota: scarica un beat o mettine qualcuno nella cartella.": "The library is empty: download a beat or drop some into the folder.",
@@ -478,9 +627,7 @@ const EN = {
     "TikTok often shows videos only to people who are signed in. Pick a browser where you're already signed in to TikTok and the engine uses that session, for TikTok links only.",
   "Con Chrome, Brave ed Edge il Mac può chiederti la password del portachiavi.": "With Chrome, Brave and Edge your Mac may ask for your keychain password.",
   "Su Windows funziona solo con Firefox: gli altri browser non lasciano leggere la sessione.": "On Windows this only works with Firefox: other browsers don't let their session be read.",
-  "TikTok da questa connessione mostra i video solo a chi ha fatto il login.": "On this connection TikTok only shows videos to people who are signed in.",
-  "TikTok chiede ancora il login: entra in TikTok dal browser scelto, poi riprova.": "TikTok still asks for a login: sign in to TikTok in the browser you chose, then try again.",
-  "Non riesco a leggere il login TikTok dal browser scelto. Provane un altro nelle impostazioni.": "I can't read the TikTok login from the browser you chose. Try another one in the settings.",
+  
   "Novità": "What's new",
   "Filtri": "Filters",
   "Cerca": "Search",
@@ -550,6 +697,23 @@ const EN = {
   "Beat di esempio": "Sample beat", "Esempio della guida": "Tour example", "Esempio": "Example",
 };
 const EN_PATTERNS = [
+  [/^(\w+) vuole il login$/, (m) => `${m[1]} wants you signed in`],
+  [/^(\w+) mostra questo contenuto solo a chi ha fatto il login\.$/, (m) => `${m[1]} only shows this to people who are signed in.`],
+  [/^(\w+) chiede ancora il login: entra in \w+ dal browser scelto, poi riprova\.$/, (m) => `${m[1]} still asks for a login: sign in to ${m[1]} in the browser you chose, then try again.`],
+  [/^Non riesco a leggere il login (\w+) dal browser scelto\. Provane un altro nelle impostazioni\.$/, (m) => `I can't read the ${m[1]} login from the browser you chose. Try another one in the settings.`],
+  [/^“(.+)” suona come “(.+)”, che hai già\.$/, (m) => `“${m[1]}” sounds like “${m[2]}”, which you already have.`],
+  [/^Ho ripreso (\d+) download rimasti a metà\.$/, (m) => `Picked up ${m[1]} unfinished downloads.`],
+  [/^Taglio attivo: battute (.+)$/, (m) => `Cut in use: bars ${m[1]}`],
+  [/^Aggiunti (\d+) beat$/, (m) => `${m[1]} beats added`],
+  [/^Aggiunti (\d+) beat\. Se mancano i file, usa Ricollega\.$/, (m) => `${m[1]} beats added. If files are missing, use Reconnect.`],
+  [/^Ricollegati (\d+) beat$/, (m) => `${m[1]} beats reconnected`],
+  [/^Ricollegati (\d+) beat, (\d+) ancora mancanti$/, (m) => `${m[1]} beats reconnected, ${m[2]} still missing`],
+  [/^Spegni (.+)$/, (m) => `Mute ${EN[m[1]] || m[1]}`], [/^Solo (Voce|Batteria|Basso|Melodia)$/, (m) => `Only ${EN[m[1]]}`],
+  [/^(yt-dlp .+), ffmpeg $/, (m) => `${m[1]}, ffmpeg `],
+  [/^Loop consigliato: (.+)$/, (m) => `Suggested loop: ${m[1]}`],
+  [/^Scarica (\d+) brani?$/, (m) => `Download ${m[1]} track${m[1] === "1" ? "" : "s"}`],
+  [/^(\d+) link in coda$/, (m) => `${m[1]} links queued`],
+  [/^(.+), (\d+) brani$/, (m) => `${m[1]}, ${m[2]} tracks`],
   [/^GitHub è occupato: riprova tra (\d+) minut[oi]\.$/, (m) => `GitHub is busy: try again in ${m[1]} minute${m[1] === "1" ? "" : "s"}.`],
   [/^([+-]?\d+) semiton[oi](, qualità più bassa)?$/, (m) => `${m[1]} semitone${/^[+-]?1$/.test(m[1]) ? "" : "s"}${m[2] ? ", lower quality" : ""}`],
   [/^([+-]?\d+)% di velocità$/, (m) => `${m[1]}% speed`],
@@ -653,6 +817,9 @@ const IC = {
   lock: "M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3", ext: "M14 4h6v6M20 4l-9 9M18 14v6H4V6h6", trash: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13", more: "M5 11.2a.8.8 0 1 0 .01 0M12 11.2a.8.8 0 1 0 .01 0M19 11.2a.8.8 0 1 0 .01 0",
   wave: "M3 12h2M7 8v8M11 4v16M15 8v8M19 11v2", back: "M15 5l-7 7 7 7", to: "M4 12h15M14 7l5 5-5 5", swap: "M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4",
   sync: "M4 12a8 8 0 0 1 14-5l2 2M20 4v5h-5M20 12a8 8 0 0 1-14 5l-2-2M4 20v-5h5", edit: "M4 20l1-4L16 5l3 3L8 19zM14 7l3 3", copy: "M9 9h11v11H9zM5 15H4V4h11v1", tap: "M12 21V10M8 13l4-4 4 4M5 5h14",
+  star: "M12 4l2.5 5.2 5.7.8-4.1 4 1 5.7L12 17l-5.1 2.7 1-5.7-4.1-4 5.7-.8z", cut: "M6 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6M6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6M20 4L8.1 15.9M14.5 14.5L20 20M8.1 8.1L12 12",
+  metro: "M8 4h8l3 17H5zM12 17l5-10", plus: "M12 5v14M5 12h14", minus: "M5 12h14", right: "M9 5l7 7-7 7", loop: "M17 3l3 3-3 3M4 11V9a3 3 0 0 1 3-3h13M7 21l-3-3 3-3M20 13v2a3 3 0 0 1-3 3H4",
+  layers: "M12 4l9 5-9 5-9-5zM3 14l9 5 9-5", 
   disc: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18M12 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4", log: "M8 7l-5 5 5 5M16 7l5 5-5 5",
 };
 const ic = (n, cls = "") => `<svg class="ic ${cls} ${n === "play" ? "fill" : ""}" viewBox="0 0 24 24" aria-hidden="true"><path d="${IC[n]}"/></svg>`;
@@ -666,13 +833,16 @@ let notices = [];                        // announcements: { id, from, until, ac
 let lastClipboard = "", dismissedClip = "";
 let taps = [];
 let matchMode = "track", typedBpm = null, fullTime = false; // typedBpm: project tempo written by hand
-const lib = { q: "", min: "", max: "", key: "", compat: false, sort: "new" };
+const lib = { q: "", min: "", max: "", key: "", compat: false, sort: "new", cat: "", genre: "", pack: "", tag: "", only: "" };   // only: "star" or "#tag"
 
 on("state", (st) => { S = st; render(); });
 on("job", (job) => updateJob(job));
 on("preview", (p) => { S.preview = p; previewChanged(); });
 on("update", (u) => { S.update = u; renderUpdate(); });
 on("notices", (l) => { notices = l || []; renderUpdate(); renderPane(); });
+on("sync", (st) => { S.sync = st; renderBeat(); });
+on("playlist", (p) => playlistRead(p));
+on("stems", (st) => { S.stems = st; if (pane === "stems" || pane === "settings") renderPane(); });
 on("host", (bpm) => { S.hostBpm = bpm; renderMatch(); });
 on("toast", (t) => toast(t.text, t.kind));
 
@@ -686,22 +856,34 @@ function put(sel, html) {
 /* ============================================================ render */
 function render() {
   renderJobs(); renderBeat(); renderMatch(); renderRows(); renderPane(); renderUpdate(); previewChanged();
-  if (!$("#sheet").classList.contains("closed")) renderSettings();
+  put("#asks", resumedHtml() + twinHtml());
 }
-function setPane(p) { pane = p; renderPane(); }
+function setPane(p) { pane = p; if (p !== "cut") cutView = null; renderPane(); renderBeat(); }
 function renderPane() {
-  if (pane === "info" && !selected()) pane = "list";
+  if (["info", "cut", "stems"].includes(pane) && !selected()) pane = "list";
+  if (["cut", "stems"].includes(pane) && isShot(selected())) pane = "list";
   $("#listPane").classList.toggle("hidden", pane !== "list");
   $("#pane").classList.toggle("hidden", pane === "list");
   $("#jobs").classList.toggle("hidden", pane !== "list");
-  $("#openNews").classList.toggle("on", pane === "news");
+  $("#openNews").classList.toggle("on", pane === "news"); $("#openSettings").classList.toggle("on", pane === "settings");
   if (pane === "info") put("#pane", infoHtml(selected()));
   else if (pane === "news") put("#pane", newsHtml());
+  else if (pane === "cut") renderCut();
+  else if (pane === "playlist") put("#pane", playlistHtml());
+  else if (pane === "settings") put("#pane", settingsPane());
+  else if (pane === "stems") put("#pane", stemsHtml(selected()));
   else put("#pane", "");
 }
 
 /* ------------------------------------------------------------ updates + news */
 const NEWS = [
+  ["metro", "Sulla griglia", "BeatGrab trova il primo battere: il beat che trascini è già allineato."],
+  ["cut", "Solo le battute che vuoi", "Scegli 4, 8 o 16 battute, le ascolti in loop e trascini quelle."],
+  ["play", "Segui FL", "Premi play in FL Studio e il beat suona insieme al progetto."],
+  ["layers", "Stem", "Voce, batteria, basso e melodia: scegli cosa tenere e trascini solo quello."],
+  ["log", "File in ordine", "Formati WAV 24, AIFF e FLAC, nomi a scelta, copertina e dati dentro i file."],
+  ["star", "Preferiti, tag e note", "Per ritrovare i beat giusti e ricordarti cosa ci volevi fare."],
+  ["link", "Playlist intere", "Incolli il link di una playlist e scegli quali brani scaricare."],
   ["swap", "A tempo e in tono", "Adatta la traccia al progetto, oppure porta il progetto al tempo della traccia."],
   ["sync", "Si aggiorna da solo", "Quando esce una versione nuova la installi da qui. Poi riavvii FL Studio."],
   ["user", "TikTok con il tuo login", "Se TikTok chiede l'accesso, BeatGrab usa il browser in cui sei già dentro."],
@@ -771,7 +953,7 @@ function errorInfo(j) {
   const m = j.error || "", h = linkHost(j.url), site = siteName(j.url) || "Il sito";
   const web = `<button class="btn small" data-url="${esc(j.url)}">${ic("ext", "s")}<span>Apri il link</span></button>`;
   const engine = `<button class="btn small dark" data-act="fixengine">${ic("sync", "s")}<span>Aggiorna motore</span></button>`;
-  if (j.errorCode === "tiktok_login") return ["TikTok vuole il login", `<button class="btn small blue" data-act="tiktok">${ic("user", "s")}<span>Scegli il browser</span></button>`, true];
+  if (/^\w+_login$/.test(j.errorCode || "")) return [`${{ tiktok: "TikTok", instagram: "Instagram", youtube: "YouTube" }[j.errorCode.split("_")[0]] || site} vuole il login`, `<button class="btn small blue" data-act="logins">${ic("user", "s")}<span>Scegli il browser</span></button>`, true];
   if (/protetti \(DRM\)/.test(m)) return ["Questo servizio è protetto", "", false];
   if (/ha bloccato il download/.test(m)) return [`${site} ha bloccato il download`, engine, true];
   if (/raggiungere il sito/.test(m)) return ["Il sito non risponde", "", true];
@@ -849,9 +1031,11 @@ function renderBeat() {
   const v = (x) => (x ? `<button class="v" data-copy="${esc(x)}" title="Copia">${esc(x)}</button>` : "");
   const fresh = put("#beat", `${discHtml(e, beatName(e.title), [fmtBpm(e.bpm), k.key].filter(Boolean).join(" "))}
     <div class="name"><div class="grow"><h1 title="${esc(e.title)}">${esc(beatName(e.title))}</h1><div class="muted">${esc(by)}</div></div>
+      <button class="icon ${e.star ? "starred" : ""}" data-star="${esc(e.id)}" title="${e.star ? "Togli dai preferiti" : "Aggiungi ai preferiti"}" aria-label="${e.star ? "Togli dai preferiti" : "Aggiungi ai preferiti"}">${ic("star")}</button>
       <button class="icon" data-pane="info" title="Dati, correzioni e altro" aria-label="Dati, correzioni e altro">${ic("more")}</button></div>
-    <div class="vals" id="stats">${v(fmtBpm(e.bpm))}${v(k.key)}${v(k.camelot)}<span class="grow"></span>${bad ? `<button class="btn small plain warn" data-pane="info">${ic("edit", "s")}<span>Da controllare</span></button>` : ""}</div>
-    <div class="player"><button class="play" id="play" aria-label="Ascolta">${ic("play")}</button><canvas class="wave" id="wave"></canvas><div class="time" id="time"></div></div>`);
+    <div class="vals" id="stats">${isShot(e) ? `<span class="v kind">one-shot</span>` : ""}${v(fmtBpm(e.bpm))}${v(k.key)}${v(k.camelot)}<span class="grow"></span>${bad ? `<button class="btn small plain warn" data-pane="info">${ic("edit", "s")}<span>Da controllare</span></button>` : ""}</div>
+    <div class="player"><button class="play" id="play" aria-label="Ascolta">${ic("play")}</button><canvas class="wave" id="wave"></canvas><div class="time" id="time"></div></div>
+    ${isShot(e) || !num(e.bpm) ? "" : `<div class="quick"><button data-act="sync" class="${S.sync && S.sync !== "off" ? "on" : ""}" aria-pressed="${!!(S.sync && S.sync !== "off")}" title="Parte e si ferma insieme a FL Studio">${ic("metro", "s")}<span>Segui FL</span></button><button data-pane="cut" class="${pane === "cut" ? "on" : ""}">${ic("cut", "s")}<span>Taglia</span></button><button data-pane="stems" class="${pane === "stems" ? "on" : ""}">${ic("layers", "s")}<span>Stem</span></button></div>`}`);
   if (!fresh) return;
   fitInk();
   if (e.id !== shownId) {
@@ -902,6 +1086,7 @@ function matchPlan(e) {
 function renderMatch() {
   const e = selected();
   if (!e || !S.setup || !S.setup.ok) return put("#match", "");
+  if (isShot(e)) return put("#match", `<div class="match" id="matchBox"><p style="margin-top:0">È un suono singolo: niente tempo, niente loop. Trascinalo nel Channel Rack.</p><div class="go"><button class="btn small" style="background:var(--light)" data-kind="loop">${ic("loop", "s")}<span>In realtà è un loop</span></button></div></div>`);
   const box = document.activeElement;
   if (box && box.id === "projBpm" && document.hasFocus() && box.dataset.dirty) return;   // never overwrite what's being typed
   const p = matchPlan(e), host = num(S.hostBpm), m = e.match, st = S.match || {};
@@ -916,6 +1101,7 @@ function renderMatch() {
     let go;
     if (busy) go = `<button class="btn dark" disabled>${ic("sync")}<span>${here ? "Adatto la traccia…" : "Sto adattando un altro beat…"}</span></button>`;
     else if (!p.to && !S.projectKey) go = `<p style="margin:0">Scrivi i BPM del progetto o scegli la tonalità.</p>`;
+    else if (!p.from) go = `<p style="margin:0">Senza BPM non posso adattarla. Se è un loop, trovalo con Tap tempo dai tre puntini.</p>`;
     else if (!p.needed) go = `<p style="margin:0">È già a tempo e in tono.</p>`;
     else if (mine) go = `<div class="seg" role="group"><button data-ver="0" class="${m.on ? "" : "on"}">Originale</button><button data-ver="1" class="${m.on ? "on" : ""}">${ic("check", "s")}<span>${esc([fmtBpm(m.bpm), (m.key || {}).key].filter(Boolean).join(", "))}</span></button></div>`;
     else go = `<button class="btn dark" data-act="match" ${e.missing || e.demo ? "disabled" : ""}>${ic("swap")}<span>${esc("Porta a " + [fmtBpm(p.bpm), p.key && p.key.key].filter(Boolean).join(", "))}</span></button>${m && m.on ? `<button class="btn plain" data-ver="0">${ic("retry", "s")}<span>Originale</span></button>` : ""}`;
@@ -942,10 +1128,28 @@ function infoHtml(e) {
       ${e.url ? `<button class="btn small" data-act="youtube">${ic("ext", "s")}<span>${site ? esc("Apri su " + site) : "Apri la pagina originale"}</span></button>` : ""}
       <button class="btn small" data-act="reveal">${ic("folder", "s")}<span>${isWin() ? "Mostra nella cartella" : "Mostra nel Finder"}</span></button>
       <button class="btn small" data-act="remove">${ic("trash", "s")}<span>Rimuovi</span></button></section>
+    ${ownHtml(e)}
     <section><h3>Da dove arrivano i valori</h3>${v.html}</section>
+    ${spliceHtml(e)}
     ${fixHtml(e)}
     ${cam ? `<section><h3>Tonalità compatibili</h3><div class="chips">${compatibleCamelots(cam).slice(1).map((c) => `<button class="btn small" data-compat="${c}">${c}</button>`).join("")}</div></section>` : ""}
     ${notesHtml(e)}</div>`;
+}
+
+function spliceHtml(e) {
+  const sp = spliceOf(e), genres = metaList(sp.genres), tags = metaList(sp.tags), cat = sp.category || "";
+  const catLabel = cat === "loop" ? "Loop" : cat === "one-shot" ? "One-shot" : cat;
+  const otherTags = tags.filter((t) => !genres.some((g) => g.toLowerCase() === t.toLowerCase()));
+  const provider = Object.keys(sp).length && !e.local && e.uploader && e.uploader !== "Splice" ? e.uploader : "";
+  if (!sp.pack && !sp.packUrl && !provider && !cat && !genres.length && !tags.length) return "";
+  const chips = (kind, list) => `<div class="chips">${list.map((x) => `<button class="btn small" data-${kind}="${esc(x)}">${esc(x)}</button>`).join("")}</div>`;
+  return `<section class="splice-meta"><h3>Dati da Splice</h3><table class="facts"><tbody>
+    ${sp.pack ? `<tr><th>Pack</th><td><div class="packcell"><button class="val" data-pack="${esc(sp.pack)}" title="Mostra i beat di questo pack">${esc(sp.pack)}</button>${sp.packUrl ? `<button class="icon tiny" data-url="${esc(sp.packUrl)}" title="Apri il pack su Splice" aria-label="Apri il pack su Splice">${ic("ext", "s")}</button>` : ""}</div></td></tr>` : ""}
+    ${provider ? `<tr><th>Autore</th><td>${esc(provider)}</td></tr>` : ""}
+    ${cat ? `<tr><th>Tipo</th><td><button class="val" data-cat="${esc(cat)}" title="Mostra i beat di questo tipo">${esc(catLabel)}</button></td></tr>` : ""}
+    ${genres.length ? `<tr><th>Generi</th><td>${chips("genre", genres)}</td></tr>` : ""}
+    ${otherTags.length ? `<tr><th>Tag</th><td>${chips("tag", otherTags)}</td></tr>` : ""}
+  </tbody></table></section>`;
 }
 
 function cell(value, copy, note, bad) {
@@ -977,7 +1181,7 @@ function verdict(e) {
       <tbody>
         <tr><th>${srcLabel}</th>${cell(tb !== null ? fmtBpm(tb) : "", fmtBpm(tb), SRC_WORD[t.bpm_source], false)}${cell(tk ? tk.key_long : "", tk ? tk.key : "", SRC_WORD[t.key_source], false)}</tr>
         ${dbRow}
-        <tr><th>Analisi audio</th>${cell(ab !== null ? fmtBpm(ab) : "", fmtBpm(ab), bpmNote, bpmBad)}${cell(ak ? ak.key_long : "", ak ? ak.key : "", keyNote, keyBad)}</tr>
+        <tr><th>Analisi audio</th>${cell(ab !== null ? fmtBpm(ab) : "", fmtBpm(ab), an.short ? "troppo corto" : bpmNote, bpmBad)}${cell(ak ? ak.key_long : "", ak ? ak.key : "", an.short ? "troppo corto" : keyNote, keyBad)}</tr>
       </tbody></table>
       ${bpmBad || keyBad ? `<p class="mismatch">Le fonti non coincidono: ascolta prima di scegliere.</p>` : ""}`,
   };
@@ -1030,29 +1234,208 @@ function notesHtml(e) {
   const t = e.text || {}, desc = e.description || "";
   const fromDesc = [...new Set([t.bpm_source === "description" && t.bpm_snippet, t.key_source === "description" && t.key_snippet].filter(Boolean))];
   const lic = desc.split("\n").map((l) => l.trim()).filter((l) => l && LICENSE_RE.test(l)).slice(0, 3);
-  if (!fromDesc.length && !lic.length && !desc) return "";
-  return `<section class="notes">
+  if (!fromDesc.length && !lic.length && !desc && !e.uploader) return "";
+  return `${licenseHtml(e, lic)}<section class="notes">
       ${fromDesc.length ? `<h3>Nella descrizione</h3><p class="sel-text">${fromDesc.map(esc).join("<br>")}</p>` : ""}
-      ${lic.length ? `<h3 style="margin-top:10px">Licenza</h3><p class="sel-text">${lic.map(linkify).join("<br>")}</p>` : ""}
       ${desc ? `<div class="chips" style="margin-top:10px"><button class="btn small" id="toggleDesc">${showFullDesc ? "Nascondi descrizione" : "Descrizione completa"}</button></div>${showFullDesc ? `<div class="desc-full sel-text">${linkify(desc)}</div>` : ""}` : ""}
     </section>`;
 }
+/* ------------------------------------------------------------ yours: favourite, tags, note, licence */
+const kindOf = (e) => (e && (e.kind || spliceOf(e).category)) || "";
+const isShot = (e) => !!e && !e.demo && kindOf(e) === "one-shot";
+const tagsOf = (e) => metaList(e.userTags);
+/* Shows the change at once; the plugin saves it and sends the state back. */
+function edit(e, changes) {
+  Object.assign(e, changes); render();
+  return call("updateEntry", e.id, changes);
+}
+function ownHtml(e) {
+  const known = [...new Set((S.history || []).flatMap(tagsOf))].filter((t) => !tagsOf(e).includes(t)).slice(0, 6);
+  return `<section><h3>Tag e note</h3><div class="taglist">
+      ${tagsOf(e).map((t) => `<button class="tag on" data-untag="${esc(t)}" title="Togli il tag"><span>${esc(t)}</span>${ic("x")}</button>`).join("")}
+      ${known.map((t) => `<button class="tag" data-addtag="${esc(t)}">${esc(t)}</button>`).join("")}<input class="tag" id="newTag" maxlength="24" placeholder="Nuovo tag" aria-label="Nuovo tag"></div>
+      <input class="f" id="note" style="margin-top:8px;height:34px;font-weight:400" maxlength="300" placeholder="Scrivi una nota" aria-label="Nota" value="${esc(e.note || "")}"></section>`;
+}
+function addTag(e, text) {
+  const t = text.trim().replace(/\s+/g, " ").slice(0, 24);
+  if (t && !tagsOf(e).some((x) => x.toLowerCase() === t.toLowerCase())) edit(e, { userTags: [...tagsOf(e), t] });
+}
+function licenseHtml(e, lines) {
+  if (e.local || (!lines.length && !e.uploader)) return "";
+  const shop = (lines.join(" ").match(/https?:\/\/[^\s<)]+/) || [])[0];
+  return `<section><h3>Licenza</h3><div class="lic"><dl>
+      ${e.uploader ? `<dt>Produttore</dt><dd><b>${esc(e.uploader)}</b></dd>` : ""}
+      ${lines.length ? `<dt>Dalla descrizione</dt><dd class="sel-text notes">${lines.map(linkify).join("<br>")}</dd>` : ""}</dl>
+      <div class="ctl">${e.uploader ? `<button class="btn small dark" data-copy="Prod. by ${esc(e.uploader)}">${ic("copy", "s")}<span>Copia i crediti</span></button>` : ""}
+      ${shop ? `<button class="btn small" data-url="${esc(shop)}">${ic("ext", "s")}<span>Acquisto</span></button>` : ""}
+      <button class="btn small" data-act="licensed" aria-pressed="${!!e.licensed}">${ic(e.licensed ? "check" : "plus", "s")}<span>${e.licensed ? "Licenza comprata" : "Ho comprato la licenza"}</span></button></div></div></section>`;
+}
+
+/* ------------------------------------------------------------ cut: bars, first downbeat */
+let cutView = null, cutPeaks = { key: "", list: [] }, asked = "";
+const barLen = (e) => 240 / num(e.bpm);
+function cutState(e) {
+  const g = e.grid, c = e.cut || {}, bars = Math.max(1, g.bars), len = Math.min(num(c.len) || 0, bars), start = Math.min(Math.max(1, num(c.start) || 1), Math.max(1, bars - len + 1));
+  const size = Math.min(20, bars);
+  if (cutView === null || cutView > bars - size + 1) cutView = 1;
+  if (len && (start < cutView || start + len > cutView + size)) cutView = Math.min(Math.max(1, start - 4), Math.max(1, bars - size + 1));
+  return { g, bars, len, start, size, from: cutView, align: c.align === undefined ? !!g.empty : !!c.align };
+}
+function setCut(e, start, len) {
+  const bars = Math.max(1, e.grid.bars); len = Math.min(len, bars);
+  return edit(e, { cut: len ? { len, start: Math.min(Math.max(1, start), bars - len + 1) } : { align: (e.cut || {}).align ?? !!e.grid.empty } });
+}
+function renderCut() {
+  const e = selected(), st = S.grid || {}, head = `<div class="pane"><div class="phead"><button class="icon" data-pane="list" title="Indietro" aria-label="Indietro">${ic("back")}</button><h2>Taglia</h2></div>`;
+  if (!num(e.bpm)) return put("#pane", `${head}<p>Per tagliare a battute mi servono i BPM.</p></div>`);
+  if (!e.grid) {
+    const failed = st.id === e.id && !st.running && st.error;
+    put("#pane", `${head}${failed ? `<p>${esc(st.error)}</p><div class="chips" style="margin-top:10px"><button class="btn small" data-act="findgrid">${ic("retry", "s")}<span>Riprova</span></button></div>` : `<p class="muted">Cerco le battute, un attimo…</p>`}</div>`);
+    if (!failed && !st.running && !e.demo) call("findGrid", e.id);
+    return;
+  }
+  const c = cutState(e), pct = (n) => (n * 100).toFixed(3) + "%", p = S.preview || {}, looping = p.playing && p.loop && p.id === e.id;
+  const s = c.g.suggest, last = c.start + c.len - 1, icon = (n, act, label) => `<button class="icon tiny" data-cut="${act}" title="${label}" aria-label="${label}">${ic(n)}</button>`;
+  put("#pane", `${head}
+    <div class="big" id="cutBig"><canvas id="cutWave"></canvas>${c.len ? `<div class="pick" style="left:${pct((c.start - c.from) / c.size)};width:${pct(c.len / c.size)}"></div>` : ""}</div>
+    ${c.bars > c.size ? `<div class="over" id="cutOver"><canvas id="cutAll"></canvas>${c.len ? `<div class="pick" style="left:${pct((c.start - 1) / c.bars)};width:${pct(c.len / c.bars)}"></div>` : ""}<div class="view" style="left:${pct((c.from - 1) / c.bars)};width:${pct(c.size / c.bars)}"></div></div>` : ""}
+    <section style="margin-top:12px"><div class="ctl"><div class="seg" role="group" aria-label="Battute">${[4, 8, 16].filter((n) => n <= c.bars).concat(c.bars < 4 ? [1, 2].filter((n) => n <= c.bars) : []).map((n) => `<button data-cut="len:${n}" class="${c.len === n ? "on" : ""}" aria-pressed="${c.len === n}">${n}</button>`).join("")}</div><span class="lab">battute</span><span class="grow"></span>
+      ${c.len ? icon("back", "move:-1", "Una battuta indietro") : ""}<span class="val" style="min-width:74px">${c.len ? `${c.start}–${last}` : "tutta"}</span>${c.len ? icon("right", "move:1", "Una battuta avanti") : ""}</div>
+      <div class="ctl" style="margin-top:10px">${c.len ? `<button class="btn small blue" data-cut="play">${ic(looping ? "pause" : "loop", "s")}<span>${looping ? "Ferma il loop" : "Ascolta in loop"}</span></button>` : ""}
+      ${s && !(c.len === s.len && c.start === s.start) ? `<button class="btn small" style="background:var(--light)" data-cut="suggest">${ic("news", "s")}<span>Loop consigliato: ${s.start}–${s.start + s.len - 1}</span></button>` : ""}
+      ${c.len ? `<button class="btn small plain" data-cut="all">Traccia intera</button>` : ""}</div></section>
+    <section><h3>Primo battere</h3>
+      ${c.g.drift > .05 && !c.g.user ? `<p class="mismatch" style="margin:0 0 8px">Il tempo di questa canzone cambia: su una griglia fissa può scivolare.</p>` : c.g.sure < .3 && !c.g.user ? `<p class="lab" style="margin-bottom:8px">Non sono sicuro del primo battere: ascolta il loop e, se serve, spostalo.</p>` : `<p class="lab" style="margin-bottom:8px">Il file che trascini parte da qui: lo appoggi sulla griglia e va a tempo.</p>`}
+      <div class="ctl">${icon("minus", "ms:-5", "5 millisecondi indietro")}<span class="val" style="min-width:66px">${num(c.g.first).toFixed(3).replace(".", LANG === "en" ? "." : ",")} s</span>${icon("plus", "ms:5", "5 millisecondi avanti")}
+      <span style="width:6px"></span>${icon("back", "beat:-1", "Un quarto indietro")}<span class="lab">Quarto</span>${icon("right", "beat:1", "Un quarto avanti")}<span class="grow"></span>
+      <button class="btn small" style="background:var(--light)" data-cut="here" title="Mentre suona, premi sul primo battere di una battuta">${ic("tap", "s")}<span>È questo</span></button></div>
+      ${c.len ? "" : `<div class="ctl" style="margin-top:12px"><span class="grow">Trascina la traccia dal primo battere</span><button class="sw ${c.align ? "on" : ""}" role="switch" aria-checked="${c.align}" aria-label="Trascina la traccia dal primo battere" data-cut="align"></button></div>`}</section></div>`);
+  loadCutPeaks(e, c); drawCut();
+}
+async function loadCutPeaks(e, c) {
+  const from = num(c.g.first) + (c.from - 1) * barLen(e), key = [e.id, e.file, from.toFixed(3), c.size].join("|");
+  if (asked === key) return;
+  asked = key;
+  const list = await call("peaks", e.id, from, from + c.size * barLen(e), 560);
+  if (asked === key) { cutPeaks = { key, list: list || [] }; drawCut(); }
+}
+function fitCanvas(cv) {
+  const dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight, g = cv.getContext("2d");
+  if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+  g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
+  return [g, w, h];
+}
+function drawCut() {
+  const e = selected(), cv = $("#cutWave");
+  if (pane !== "cut" || !e || !e.grid || !cv || !cv.clientWidth) return;
+  const c = cutState(e), [g, w, h] = fitCanvas(cv), list = cutPeaks.key === asked ? cutPeaks.list : [], top = Math.max(.05, ...list);
+  g.font = "600 11px Sans, sans-serif";
+  for (let i = 0; i < c.size; i++) {
+    const x = Math.round(i / c.size * w), n = c.from + i, strong = (n - 1) % 4 === 0;
+    g.fillStyle = strong ? "#14171a" : "#a4abb1"; g.fillRect(x, 0, 1, h);
+    if (strong) g.fillText(String(n), x + 5, 14);
+  }
+  g.fillStyle = "#6d757c";
+  const n = Math.max(1, Math.floor(w / 3));
+  for (let i = 0; i < n && list.length; i++) {
+    let v = 0; for (let k = Math.floor(i / n * list.length); k <= Math.min(list.length - 1, Math.floor((i + 1) / n * list.length) - 0); k++) v = Math.max(v, list[k]);
+    const a = Math.max(2, v / top * (h - 26)); g.fillRect(i * 3, h - a, 1.8, a);
+  }
+  const p = S.preview || {}, dur = (e.analysis || {}).duration, k = p.id === e.id && p.length && dur ? dur / p.length : 0;   // the matched copy has its own clock
+  const at = k ? (livePos() * k - num(c.g.first)) / barLen(e) + 1 : 0;
+  if (at >= c.from && at <= c.from + c.size) { g.fillStyle = "#1b2fd6"; g.fillRect((at - c.from) / c.size * w - 1, 0, 2, h); }
+  const all = $("#cutAll");
+  if (all) {
+    const [q, W, H] = fitCanvas(all), pk = (e.analysis || {}).peaks || [], m = Math.floor(W / 3), a0 = num(c.g.first) / dur, a1 = (num(c.g.first) + c.bars * barLen(e)) / dur;
+    q.fillStyle = "#7d858c";
+    for (let i = 0; i < m && pk.length; i++) { const v = pk[Math.min(pk.length - 1, Math.floor((a0 + (a1 - a0) * i / m) * pk.length))] || 0, a = Math.max(2, v * H); q.fillRect(i * 3, H - a, 1.8, a); }
+  }
+}
+async function cutAction(e, act) {
+  const [what, n] = act.split(":"), c = cutState(e), first = num(e.grid.first);
+  if (what === "len") return setCut(e, c.len ? c.start : (e.grid.suggest || {}).start || c.from, c.len === Number(n) ? 0 : Number(n));
+  if (what === "move") return setCut(e, c.start + Number(n), c.len);
+  if (what === "all") return setCut(e, 1, 0);
+  if (what === "suggest") return setCut(e, e.grid.suggest.start, e.grid.suggest.len);
+  if (what === "align") return edit(e, { cut: { align: !c.align } });
+  if (what === "play") return loopBars(e);
+  if (what === "ms") return moveFirst(e, first + Number(n) / 1000);
+  if (what === "beat") return moveFirst(e, first + Number(n) * barLen(e) / 4);
+  if (what === "here") {
+    const p = S.preview || {}, dur = (e.analysis || {}).duration;
+    if (!p.playing || p.id !== e.id || !dur) return toast("Premi play, poi “È questo” quando senti il primo battere.");
+    // the press lands near a beat: that beat opens the bar
+    const beat = barLen(e) / 4, k = Math.round((livePos() * dur / p.length - first) / beat);
+    await moveFirst(e, first + (((k % 4) + 4) % 4) * beat);
+    return toast("Primo battere spostato");
+  }
+}
+function moveFirst(e, at) {
+  const bar = barLen(e); if (at < 0) at += bar;
+  Object.assign(e.grid, { first: at, user: true, bars: Math.max(1, Math.floor(((e.analysis || {}).duration - at + .05) / bar)) }); render();
+  return call("updateEntry", e.id, { first: at });
+}
+async function loopBars(e) { S.preview = await call("previewLoop", e.id) || S.preview; previewChanged(); }
+const barAt = (el, ev, from, size) => { const r = el.getBoundingClientRect(); return from + Math.floor(Math.min(.9999, Math.max(0, (ev.clientX - r.left) / r.width)) * size); };
+document.addEventListener("pointerdown", (ev) => {
+  const big = ev.target.closest("#cutBig"), over = ev.target.closest("#cutOver"), e = selected();
+  if ((!big && !over) || !e || !e.grid) return;
+  const c = cutState(e), len = c.len || Math.min(8, c.bars);
+  if (over) { cutView = Math.min(Math.max(1, barAt(over, ev, 1, c.bars) - Math.floor(c.size / 2)), Math.max(1, c.bars - c.size + 1)); return setCut(e, Math.max(cutView, barAt(over, ev, 1, c.bars) - Math.floor(len / 2)), len); }
+  const hit = barAt(big, ev, c.from, c.size), grab = c.len && hit >= c.start && hit < c.start + c.len ? hit - c.start : 0;
+  let start = hit - grab;
+  const move = (m) => { start = Math.max(c.from, Math.min(c.from + c.size - len, barAt(big, m, c.from, c.size) - grab)); const pick = $("#cutBig .pick"); if (pick) pick.style.left = (start - c.from) / c.size * 100 + "%"; };
+  const up = () => { window.removeEventListener("pointermove", move); drawn.delete("#pane"); setCut(e, start, len); };
+  window.addEventListener("pointermove", move); window.addEventListener("pointerup", up, { once: true });
+});
+
+/* ------------------------------------------------------------ playlists */
+let list = null;   // { url, title, tracks: [{ url, title, uploader, duration, on }], error }
+const isPlaylist = (u) => /youtube\.com\/playlist\?|soundcloud\.com\/[^/]+\/sets\/|bandcamp\.com\/album\//i.test(u);
+const linksIn = (text) => [...new Set((text.match(/https?:\/\/[^\s"'<>]+/g) || []).map((u) => u.replace(/[),.;]+$/, "")))];
+function openPlaylist(url) { list = { url, loading: true, tracks: [] }; $("#url").value = ""; setHint(""); setPane("playlist"); call("expand", url); }
+function playlistRead(p) {
+  if (!list) return;
+  list = p.error ? { ...list, loading: false, error: p.error } : { ...list, loading: false, title: p.title, tracks: p.tracks.map((t) => ({ ...t, own: knownUrl(t.url), on: !knownUrl(t.url) })) };
+  renderPane();
+}
+function playlistHtml() {
+  const head = `<div class="pane"><div class="phead"><button class="icon" data-pane="list" title="Indietro" aria-label="Indietro">${ic("back")}</button><h2 class="grow">Playlist</h2>`, l = list || { tracks: [] }, n = l.tracks.filter((t) => t.on).length;
+  if (l.loading) return `${head}</div><p class="muted">Leggo la playlist…</p></div>`;
+  if (l.error) return `${head}</div><p>${esc(l.error)}</p><div class="chips" style="margin-top:10px"><button class="btn small" data-track="retry">${ic("retry", "s")}<span>Riprova</span></button></div></div>`;
+  return `${head}<button class="btn small dark" data-track="go" ${n ? "" : "disabled"}>${ic("down", "s")}<span>${n ? `Scarica ${n} ${n === 1 ? "brano" : "brani"}` : "Scegli almeno un brano"}</span></button></div>
+    <div class="ctl" style="padding-bottom:6px"><b class="grow" style="font-weight:600">${esc(`${l.title}, ${l.tracks.length} brani`)}</b><button class="btn small plain" data-track="all">${n === l.tracks.length ? "Nessuno" : "Tutti"}</button></div>
+    ${l.tracks.map((t, i) => `<button class="track ${t.on ? "on" : ""}" data-track="${i}" aria-pressed="${t.on}"><i>${ic("check")}</i><span title="${esc(t.title)}"><b>${esc(beatName(t.title))}</b> <small>${esc(t.uploader || "")}</small></span><small>${t.own ? "già in libreria" : ""}</small><small>${t.duration ? fmtTime(t.duration) : ""}</small></button>`).join("")}</div>`;
+}
+async function trackAction(what) {
+  if (what === "retry") return openPlaylist(list.url);
+  if (what === "all") { const on = list.tracks.some((t) => !t.on); list.tracks.forEach((t) => { t.on = on; }); return renderPane(); }
+  if (what === "go") { const urls = list.tracks.filter((t) => t.on).map((t) => t.url); list = null; setPane("list"); return queueAll(urls); }
+  list.tracks[what].on = !list.tracks[what].on; renderPane();
+}
+async function queueAll(urls) {
+  let n = 0; for (const u of urls) if (!await call("addUrl", u)) n++;
+  toast(`${n} link in coda`);
+}
+
 /* ------------------------------------------------------------ player */
 let clock = { pos: 0, at: 0 }, looping = false;
 function livePos() {
   const p = S.preview || {};
-  return p.playing ? Math.min(p.length || 0, clock.pos + (performance.now() - clock.at) / 1000) : p.position || 0;
+  if (!p.playing) return p.position || 0;
+  const at = clock.pos + (performance.now() - clock.at) / 1000;
+  return p.loop && p.loopLength ? p.loopStart + (at - p.loopStart) % p.loopLength : Math.min(p.length || 0, at);
 }
 /* Animates only while something plays, so an idle window costs the DAW nothing. */
 function previewChanged() {
   const p = S.preview || {}, e = selected();
   clock = { pos: p.position || 0, at: performance.now() };
   $("#left").classList.toggle("playing", !!(p.playing && e && p.id === e.id));
-  updatePlayer(); drawWave();
+  updatePlayer(); drawWave(); if (pane === "cut" && e) renderCut();
   if (p.playing && !looping) { looping = true; requestAnimationFrame(frame); }
 }
 function frame() {
-  drawWave(); updatePlayer();
+  drawWave(); updatePlayer(); drawCut();
   if ((S.preview || {}).playing) requestAnimationFrame(frame); else looping = false;
 }
 function setIcon(btn, playing) {
@@ -1095,6 +1478,50 @@ function drawWave() {
 }
 
 /* ------------------------------------------------------------ library */
+function spliceOf(e) {
+  return e && e.splice && typeof e.splice === "object" ? e.splice : {};
+}
+function metaList(v) {
+  if (Array.isArray(v)) return v.filter((x) => typeof x === "string" && x.trim());
+  return typeof v === "string" && v.trim() ? [v] : [];
+}
+function uniqueMeta(history, pick) {
+  const seen = new Map();
+  for (const e of history || []) for (const raw of pick(e)) {
+    const v = String(raw || "").trim(); if (!v) continue;
+    const k = v.toLowerCase();
+    if (!seen.has(k)) seen.set(k, v);
+  }
+  return [...seen.values()].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }));
+}
+function fillMetaSelect(sel, label, values, current) {
+  const html = `<option value="">${esc(label)}</option>` + values.map((v) => `<option value="${esc(v)}">${esc(v)}</option>`).join("");
+  if (sel.dataset.raw !== html) { sel.dataset.raw = html; sel.innerHTML = html; }
+  sel.classList.toggle("hidden", !values.length);
+  sel.value = current || "";
+}
+function resolveMetaFilter(list, value) {
+  if (!value) return "";
+  const match = list.find((v) => v.toLowerCase() === value.toLowerCase());
+  return match || "";
+}
+function renderMetaSelects() {
+  const hist = S.history || [];
+  const cats = ["loop", "one-shot"].filter((c) => hist.some((e) => kindOf(e) === c));
+  const genreList = uniqueMeta(hist, (e) => metaList(spliceOf(e).genres));
+  const packList = uniqueMeta(hist, (e) => (spliceOf(e).pack ? [spliceOf(e).pack] : []));
+  const tagList = uniqueMeta(hist, (e) => metaList(spliceOf(e).tags));
+  lib.cat = cats.length && ["loop", "one-shot"].includes(lib.cat) ? lib.cat : "";
+  lib.genre = resolveMetaFilter(genreList, lib.genre);
+  lib.pack = resolveMetaFilter(packList, lib.pack);
+  lib.tag = resolveMetaFilter(tagList, lib.tag);
+  const catSel = $("#catSel");
+  catSel.classList.toggle("hidden", !cats.length);
+  catSel.value = lib.cat;
+  fillMetaSelect($("#genreSel"), "Tutti i generi", genreList, lib.genre);
+  fillMetaSelect($("#packSel"), "Tutti i pack", packList, lib.pack);
+  fillMetaSelect($("#tagSel"), "Tutti i tag", tagList, lib.tag);
+}
 function renderKeySelect() {
   const sel = $("#keySel"); if (sel.dataset.ready) return;
   const opts = ['<option value="">Tutte le tonalità</option>'];
@@ -1108,14 +1535,22 @@ function filteredLibrary() {
   const words = lib.q.toLowerCase().split(/\s+/).filter(Boolean);
   const min = num(lib.min), max = num(lib.max);
   const compat = lib.compat && selected() ? compatibleCamelots((selected().key || {}).camelot) : null;
+  const hasMeta = (list, value) => metaList(list).some((x) => x.toLowerCase() === value.toLowerCase());
   const list = (S.history || []).filter((e) => {
-    const hay = `${e.title} ${e.uploader || ""}`.toLowerCase();
+    const sp = spliceOf(e), cat = kindOf(e);
+    if (lib.only === "star" && !e.star) return false;
+    if (lib.only.startsWith("#") && !tagsOf(e).includes(lib.only.slice(1))) return false;
+    const hay = [e.note, ...tagsOf(e), e.title, e.uploader, sp.pack, cat, cat ? cat.replace(/-/g, " ") : "", Object.keys(sp).length ? "splice" : "", ...metaList(sp.genres), ...metaList(sp.tags)].filter(Boolean).join(" ").toLowerCase();
     if (words.some((w) => !hay.includes(w))) return false;
     const b = num(e.bpm);
     if (min !== null && (b === null || b < min)) return false;
     if (max !== null && (b === null || b > max)) return false;
     const c = (e.key || {}).camelot;
     if (lib.key && c !== lib.key) return false;
+    if (lib.cat && cat !== lib.cat) return false;
+    if (lib.genre && !hasMeta(sp.genres, lib.genre)) return false;
+    if (lib.pack && (sp.pack || "").toLowerCase() !== lib.pack.toLowerCase()) return false;
+    if (lib.tag && !hasMeta(sp.tags, lib.tag)) return false;
     if (compat && compat.length && !compat.includes(c)) return false;
     return true;
   });
@@ -1125,19 +1560,28 @@ function filteredLibrary() {
   else if (lib.sort === "name") list.sort((a, b) => beatName(a.title).localeCompare(beatName(b.title)));
   return list;
 }
+function renderQuickTags() {
+  const hist = S.history || [], tags = [...new Set(hist.flatMap(tagsOf))].sort((a, b) => a.localeCompare(b)), some = hist.some((e) => e.star);
+  if ((lib.only === "star" && !some) || (lib.only.startsWith("#") && !tags.includes(lib.only.slice(1)))) lib.only = "";
+  const chip = (id, label) => `<button class="tag ${lib.only === id ? "on" : ""}" data-only="${esc(id)}" aria-pressed="${lib.only === id}">${esc(label)}</button>`;
+  put("#quickTags", some || tags.length ? chip("", "Tutti") + (some ? chip("star", "Preferiti") : "") + tags.map((t) => chip("#" + t, t)).join("") : "");
+}
 function renderRows() {
+  renderQuickTags();
   renderKeySelect();
+  renderMetaSelects();
   const list = filteredLibrary(), total = (S.history || []).length;
   const count = list.length === total ? `${total} beat` : `${list.length} di ${total}`;
   if ($("#libCount").dataset.raw !== count + LANG) { $("#libCount").dataset.raw = count + LANG; $("#libCount").textContent = count; }
   $("#compatBtn").classList.toggle("on", lib.compat);
   const label = lib.compat && selected() ? `Compatibili con ${(selected().key || {}).camelot || "?"}` : "Compatibili";
   if ($("#compatBtn").dataset.raw !== label) { $("#compatBtn").dataset.raw = label; $("#compatBtn").textContent = label; }
-  $("#filterBtn").classList.toggle("on", !$("#filters").classList.contains("hidden") || !!(lib.min || lib.max || lib.key || lib.compat));
+  $("#filterBtn").classList.toggle("on", !$("#filters").classList.contains("hidden") || !!(lib.min || lib.max || lib.key || lib.compat || lib.cat || lib.genre || lib.pack || lib.tag));
   // selection is a class, not part of the markup, so it can slide from row to row
   put("#rows", list.length ? list.map((e) => `<div class="row ${e.missing ? "missing" : ""}" data-id="${esc(e.id)}" tabindex="0" role="button" title="${esc(e.title)}">
       ${e.missing ? "<span></span>" : `<button class="rp" data-cplay="${esc(e.id)}" aria-label="Ascolta">${ic("play", "s")}</button>`}
-      <div class="t"><b>${esc(beatName(e.title))}</b> <small>${e.missing ? "File mancante" : esc(e.uploader || (e.local ? "Dalla tua cartella" : ""))}</small></div>
+      <div class="t"><b>${esc(beatName(e.title))}</b> <small>${e.missing ? "File mancante" : esc([e.uploader || (e.local ? "Dalla tua cartella" : ""), spliceOf(e).pack].filter(Boolean).join(" · "))}</small></div>
+      <button class="rs ${e.star ? "starred" : ""}" data-star="${esc(e.id)}" title="Preferito" aria-label="Preferito" aria-pressed="${!!e.star}">${ic("star", "s")}</button>
       <span>${esc(fmtBpm(e.bpm))}</span><span>${esc((e.key || {}).key || "")}</span><span>${esc((e.key || {}).camelot || "")}</span><span class="d">${(e.analysis || {}).duration ? fmtTime(e.analysis.duration) : ""}</span></div>`).join("")
     : `<p class="none">${total ? "Nessun beat con questi filtri." : "Qui compaiono i beat che scarichi."}</p>`);
   document.querySelectorAll("#rows .row").forEach((n) => n.classList.toggle("sel", n.dataset.id === S.selectedId));
@@ -1145,59 +1589,95 @@ function renderRows() {
 }
 
 /* ------------------------------------------------------------ settings */
-function renderSettings() {
-  const s = S.settings || {}, eng = S.engine || {};
-  const browsers = eng.browsers || [], BN = { chrome: "Chrome", firefox: "Firefox", brave: "Brave", edge: "Edge" };
-  const html = `
-    <div style="display:flex;align-items:center;min-height:46px"><h2 class="grow">Impostazioni</h2><button class="icon" id="closeSettings" title="Chiudi" aria-label="Chiudi">${ic("x")}</button></div>
-    <div class="field">
-      <h3>Aggiornamenti</h3>
-      <div class="updateBox">${updateBoxHtml()}</div>
-    </div>
-    <div class="field">
-      <h3>Cartella dei beat</h3>
-      <div class="path sel-text">${esc(s.outputDir || "")}</div>
-      <div class="line"><button class="btn small" id="chooseFolder">Cambia cartella</button><button class="btn small" id="openFolder2">${isWin() ? "Apri in Esplora file" : "Apri nel Finder"}</button></div>
-      <p>Tutti i file audio che metti qui entrano in libreria e vengono analizzati da soli.</p>
-    </div>
-    <div class="field">
-      <h3>Formato dei download</h3>
-      <div class="seg">
-        <button class="${s.format === "wav" ? "on" : ""}" aria-pressed="${s.format === "wav"}" data-format="wav">WAV</button>
-        <button class="${s.format === "mp3" ? "on" : ""}" aria-pressed="${s.format === "mp3"}" data-format="mp3">MP3 320</button>
-      </div>
-    </div>
-    <div class="field" id="tiktokField">
-      <h3>Login TikTok</h3>
-      <div class="seg">
-        ${["", ...browsers].map((b) => `<button class="${(s.tiktokBrowser || "") === b ? "on" : ""}" aria-pressed="${(s.tiktokBrowser || "") === b}" data-tiktok="${esc(b)}">${b ? esc(BN[b] || b) : "Non usarlo"}</button>`).join("")}
-      </div>
-      <p>TikTok spesso mostra i video solo a chi ha fatto il login. Se scegli un browser in cui sei già dentro TikTok, il motore usa quella sessione, solo per i link TikTok.</p>
-      <p>${isWin() ? "Su Windows funziona solo con Firefox: gli altri browser non lasciano leggere la sessione." : "Con Chrome, Brave ed Edge il Mac può chiederti la password del portachiavi."}</p>
-    </div>
-    <div class="field">
-      <h3>Motore di download</h3>
-      <div>yt-dlp ${esc(eng.ytdlp || "–")}, ffmpeg <span>${eng.ffmpeg ? "trovato" : "non trovato"}</span>, deno <span>${eng.deno ? "trovato" : "non trovato"}</span></div>
-      <div class="line"><button class="btn small" id="update" ${S.engineBusy ? "disabled" : ""}>${S.engineBusy ? "Aggiornamento…" : "Aggiorna motore"}</button><button class="btn small" id="openLog">Apri log</button></div>
-      <p>Se YouTube smette di scaricare, di solito basta aggiornare il motore.</p>
-    </div>
-    <div class="field">
-      <h3>Lingua</h3>
-      <div class="seg">
-        <button class="${(s.lang || "auto") === "auto" ? "on" : ""}" data-lang="auto">Automatica</button>
-        <button class="${s.lang === "it" ? "on" : ""}" data-lang="it">Italiano</button>
-        <button class="${s.lang === "en" ? "on" : ""}" data-lang="en">English</button>
-      </div>
-    </div>
-    <div class="field">
-      <h3>Guida</h3>
-      <button class="btn small" id="replayTour">Rivedi la guida introduttiva</button>
-    </div>`;
-  if (html !== settingsHtml || !$("#sheet").firstChild) { settingsHtml = html; $("#sheet").innerHTML = html; }
+let setTab = "file";
+const TABS = [["file", "File"], ["login", "Accessi"], ["lib", "Libreria"], ["stem", "Stem"], ["help", "Aiuto"]];
+const FORMATS = [["wav", "WAV 16"], ["wav24", "WAV 24"], ["aiff", "AIFF"], ["flac", "FLAC"], ["mp3", "MP3 320"]];
+const PARTS = [["title", "Titolo"], ["producer", "Produttore"], ["bpm", "BPM"], ["key", "Tonalità"], ["camelot", "Camelot"]];
+const LOGINS = [["tiktok", "TikTok", "Spesso mostra i video solo a chi ha fatto il login."], ["instagram", "Instagram", "Per reel e post che chiedono l'accesso."],
+  ["youtube", "YouTube", "Per i limiti di età. YouTube può bloccare gli account usati così: meglio uno secondario."]];
+const nameParts = () => (S.settings || {}).nameParts || ["title", "bpm", "key"];
+const loginSites = () => (S.settings || {}).loginSites || ["tiktok"];
+const flag = (k, off) => { const v = (S.settings || {})[k]; return v === undefined ? !off : !!v; };   // on unless said otherwise
+const sw = (on, attr, label) => `<button class="sw ${on ? "on" : ""}" role="switch" aria-checked="${on}" aria-label="${esc(label)}" ${attr}></button>`;
+const opt = (t, p, c) => `<div class="opt"><div class="grow"><b>${t}</b>${p ? `<p>${p}</p>` : ""}</div>${c}</div>`;
+const optSwitch = (k, t, p, off) => opt(t, p, sw(flag(k, off), `data-flag="${k}"`, t));
+const act = (name, icon, label, dis) => `<button class="btn small" data-act="${name}" ${dis ? "disabled" : ""}>${ic(icon, "s")}<span>${label}</span></button>`;
+function settingsPane() {
+  const s = S.settings || {}, eng = S.engine || {}, st = S.stems || {}, p = nameParts();
+  const names = { chrome: "Chrome", firefox: "Firefox", brave: "Brave", edge: "Edge" }, has = (k) => p.includes(k);
+  const ext = { wav24: "wav" }[s.format] || s.format || "wav";
+  const sample = ["HARDER", has("producer") && "kever", [has("bpm") && "150 BPM", has("key") && "F#m", has("camelot") && "11A"].filter(Boolean).join(" ")].filter(Boolean).join(" - ") + "." + ext;
+  const tabs = {
+    file: () => `<div class="opt col"><b>Formato</b><div class="seg">${FORMATS.map(([id, l]) => `<button class="${(s.format || "wav") === id ? "on" : ""}" aria-pressed="${(s.format || "wav") === id}" data-format="${id}">${l}</button>`).join("")}</div></div>
+      <div class="opt col"><b>Nome dei file</b><div class="taglist">${PARTS.map(([id, l]) => `<button class="tag ${has(id) ? "on" : ""}" aria-pressed="${has(id)}" data-part="${id}" ${id === "title" ? "disabled" : ""}>${l}</button>`).join("")}</div><div class="filename">${esc(sample)}</div></div>
+      ${optSwitch("writeTags", "Scrivi i dati dentro i file", "BPM, tonalità, produttore, link, licenza e copertina: li leggono anche altri programmi.")}
+      ${optSwitch("writeLoops", "Prepara i loop WAV", "Tempo e punti di loop scritti nel file, nei loop e nelle battute che tagli.")}
+      ${optSwitch("renameFiles", "Correggi anche il nome", "Quando cambi BPM o tonalità. I file già trascinati in un progetto restano come sono.")}`,
+    login: () => `<div class="opt col"><b>Browser da cui leggere il login</b><p>Serve solo per i siti accesi qui sotto, e solo quando un link chiede l'accesso.</p><div class="seg">${["", ...(eng.browsers || [])].map((b) => `<button class="${(s.tiktokBrowser || "") === b ? "on" : ""}" aria-pressed="${(s.tiktokBrowser || "") === b}" data-browser="${esc(b)}">${b ? esc(names[b] || b) : "Nessuno"}</button>`).join("")}</div>
+      <p>${isWin() ? "Su Windows funziona solo con Firefox: gli altri browser non lasciano leggere la sessione." : "Con Chrome, Brave ed Edge il Mac può chiederti la password del portachiavi."}</p></div>
+      ${LOGINS.map(([id, l, why]) => opt(l, why, sw(loginSites().includes(id), `data-site="${id}"`, l))).join("")}`,
+    lib: () => `${opt("Cartella dei beat", `<span class="sel-text">${esc(s.outputDir || "")}</span>`, `<span class="ctl"><button class="btn small" id="openFolder2">${isWin() ? "Apri in Esplora file" : "Apri nel Finder"}</button><button class="btn small" id="chooseFolder">Cambia</button></span>`)}
+      ${opt("Ricollega i file spostati", "Scegli la nuova cartella: ritrovo i beat dal nome e dal suono.", act("relink", "link", "Ricollega", S.filesBusy))}
+      ${opt("Esporta la libreria", "Preferiti, tag, note e correzioni in un solo file. L'audio resta nella cartella.", act("export", "ext", "Esporta"))}
+      ${opt("Importa una libreria", "Si aggiunge a quella che hai, senza doppioni.", act("import", "down", "Importa"))}`,
+    stem: () => `${opt("Motore per gli stem", st.installing ? esc(st.label || "Preparo il motore per gli stem…") : st.installed ? "Installato." : "Si scarica a parte, solo se lo vuoi. Occupa circa 1 GB.", st.installed ? act("stemsinstall", "sync", "Reinstalla", st.running || st.installing) : act("stemsinstall", "down", "Installa", st.installing))}
+      ${st.error && !st.installed ? `<p>${esc(st.error)}</p>` : ""}
+      ${optSwitch("autoStems", "Separa appena scaricato", "Altrimenti parte quando lo chiedi tu, da Stem.", true)}`,
+    help: () => `${opt("Aggiornamenti", "", "")}<div class="updateBox">${updateBoxHtml()}</div>
+      <div class="opt col"><b>Scorciatoie</b><div class="keys">${[["Spazio", "Ascolta o ferma"], ["L", "Loop delle battute"], ["M", "Adatta al progetto"], ["F", "Preferito"], ["/", "Cerca"], ["T", "Tap tempo"], ["Canc", "Rimuovi"], ["Esc", "Torna alla libreria"]].map(([k, v]) => `<div><span class="kbd">${k}</span><span>${v}</span></div>`).join("")}</div></div>
+      ${opt("Copia la diagnostica", "Versioni, sistema e ultimi errori, senza link né nomi dei tuoi file.", act("diag", "copy", "Copia"))}
+      ${opt("Motore di download", `yt-dlp ${esc(eng.ytdlp || "–")}, ffmpeg <span>${eng.ffmpeg ? "trovato" : "non trovato"}</span>. Se YouTube smette di scaricare, di solito basta aggiornarlo.`, `<span class="ctl"><button class="btn small" id="openLog">Apri log</button><button class="btn small" id="update" ${S.engineBusy ? "disabled" : ""}>${S.engineBusy ? "Aggiornamento…" : "Aggiorna motore"}</button></span>`)}
+      <div class="opt col"><b>Lingua</b><div class="seg"><button class="${(s.lang || "auto") === "auto" ? "on" : ""}" data-lang="auto">Automatica</button><button class="${s.lang === "it" ? "on" : ""}" data-lang="it">Italiano</button><button class="${s.lang === "en" ? "on" : ""}" data-lang="en">English</button></div></div>
+      ${opt("Guida", "", `<button class="btn small" id="replayTour">Rivedi la guida introduttiva</button>`)}`,
+  };
+  return `<div class="pane"><div class="phead"><button class="icon" data-pane="list" title="Indietro" aria-label="Indietro">${ic("back")}</button><h2>Impostazioni</h2></div>
+    <div class="seg" id="tabs" style="margin-bottom:10px">${TABS.map(([id, l]) => `<button class="${setTab === id ? "on" : ""}" aria-pressed="${setTab === id}" data-tab="${id}">${l}</button>`).join("")}</div>${tabs[setTab]()}</div>`;
 }
-let settingsHtml = null;
-function openSettings() { renderSettings(); $("#sheet").classList.remove("closed"); $("#scrim").classList.remove("hidden"); }
-function closeOverlays() { $("#sheet").classList.add("closed"); $("#modal").classList.add("hidden"); $("#scrim").classList.add("hidden"); }
+function openSettings(tab) { if (typeof tab === "string") setTab = tab; setPane("settings"); }
+/* What helps to fix a problem, and nothing about the user: no links, paths, file names or titles. */
+function cleanDiagnostics(d) {
+  const hide = (l) => l.replace(/https?:\/\/\S+/g, "[link]").replace(/(["'“‘«]).*["'”’»]/g, "[…]").replace(/([A-Za-z]:\\|\/(Users|home|private|var|tmp|Volumes)\/).*/g, "[file]").replace(/\[[\w:.+-]+\] \S+:/g, (m) => m.split(" ")[0] + " […]:").slice(0, 200);
+  const errors = (d.log || "").split("\n").filter((l) => /^([\w.]*(Error|Exception|Interrupt)\b|ERROR|error:|\w+: \w*(Error|Exception)\()/.test(l)).slice(-6).map(hide), e = d.engine || {};
+  return [`BeatGrab ${d.version} (${d.wrapper}, ${d.host})`, d.system, `yt-dlp ${e.ytdlp || "–"}, python ${e.python || "–"}, ffmpeg ${e.ffmpeg ? "ok" : "–"}, deno ${e.deno ? "ok" : "–"}, stem ${d.stems ? "ok" : "–"}`,
+    `format ${d.format}, beats ${d.beats}`, ...(errors.length ? ["", ...errors] : [])].join("\n");
+}
+
+/* ------------------------------------------------------------ stems */
+const STEMS = [["vocals", "Voce"], ["drums", "Batteria"], ["bass", "Basso"], ["other", "Melodia"]];
+function stemsHtml(e) {
+  const st = S.stems || {}, ready = e.stemsReady, head = `<div class="pane"><div class="phead"><button class="icon" data-pane="list" title="Indietro" aria-label="Indietro">${ic("back")}</button><h2 class="grow">Stem</h2>${ready ? `<button class="btn small" style="background:var(--light)" data-act="revealstems">${ic("folder", "s")}<span>Mostra i file</span></button>` : ""}</div>`;
+  const meter = (label, pct) => `<div>${esc(label)}</div><div class="meter ${pct < 0 ? "wait" : ""}"><i style="width:${Math.max(0, pct)}%"></i></div>`;
+  if (st.installing) return `${head}${meter(st.label || "Preparo il motore per gli stem…", -1)}<p class="lab" style="margin-top:8px">Puoi continuare a usare BeatGrab.</p></div>`;
+  if (st.running && st.id === e.id) return `${head}${meter(st.label || "Preparo la separazione…", num(st.pct) || 0)}<button class="btn small" style="margin-top:12px;background:var(--light)" data-act="stemscancel">Annulla</button></div>`;
+  if (!ready) {
+    const err = st.error && (st.id === e.id || !st.installed) ? `<p style="margin-bottom:10px">${esc(st.error)}</p>` : "";
+    if (!st.installed) return `${head}<p>Voce, batteria, basso e melodia in quattro file separati.</p><p class="lab" style="margin:6px 0 14px">Serve un motore a parte: occupa circa 1 GB e si scarica una volta sola.</p>${err}<button class="btn dark" data-act="stemsinstall">${ic("down")}<span>Installa</span></button></div>`;
+    return `${head}<p>${e.match && e.match.on ? "Separo la versione adattata, che è quella in uso." : "Voce, batteria, basso e melodia in quattro file separati."}</p><p class="lab" style="margin:6px 0 14px">Senza una scheda grafica adatta può volerci qualche minuto.</p>${err}<button class="btn dark" data-act="separate" ${st.running ? "disabled" : ""}>${ic("layers")}<span>${st.running ? "Aspetto l'altro beat…" : "Separa"}</span></button></div>`;
+  }
+  const off = e.stemsOff || [], solo = off.length === 3, c = e.cut || {};
+  return `${head}${STEMS.map(([id, l]) => { const on = !off.includes(id), pk = ((e.stems || {}).peaks || {})[id] || [];
+    return `<div class="stem ${on ? "" : "off"}"><b>${l}</b><button class="sq ${on ? "" : "on"}" data-mute="${id}" aria-pressed="${!on}" title="Spegni" aria-label="Spegni ${l}">M</button><button class="sq ${solo && on ? "on" : ""}" data-solo="${id}" aria-pressed="${solo && on}" title="Solo questo" aria-label="Solo ${l}">S</button>
+      <svg viewBox="0 0 240 46" preserveAspectRatio="none" aria-hidden="true"><path d="${pk.map((v, i) => `M${i + .5} 46v-${Math.max(.8, v * 46).toFixed(1)}`).join("")}"/></svg></div>`; }).join("")}
+    <section style="border-top:1px solid var(--groove);padding-top:12px"><p class="lab">Ascolti e trascini quello che resta acceso, in un solo file. Per averli tutti e quattro separati usa “Mostra i file”.</p>
+    ${c.len ? `<p style="margin-top:8px"><b style="font-weight:600">${esc(`Taglio attivo: battute ${c.start}–${c.start + c.len - 1}`)}</b></p>` : ""}</section></div>`;
+}
+function muteStem(e, id, solo) {
+  const all = STEMS.map(([x]) => x), off = e.stemsOff || [], others = all.filter((x) => x !== id);
+  const next = solo ? (off.length === 3 && !off.includes(id) ? [] : others) : off.includes(id) ? off.filter((x) => x !== id) : [...off, id];
+  if (next.length > 3) return toast("Almeno uno deve restare acceso.", "error");
+  e.stemsOff = next; render();
+  return call("setStemsOff", e.id, next);
+}
+/* A download that sounds like a beat already in the library. */
+function twinHtml() {
+  const hist = S.history || [], e = hist.find((x) => x.dupOf && hist.some((y) => y.id === x.dupOf)), twin = e && hist.find((y) => y.id === e.dupOf);
+  return e ? `<div class="bar"><span class="grow">${esc(`“${beatName(e.title)}” suona come “${beatName(twin.title)}”, che hai già.`)}</span><button class="btn small plain" data-twinkeep="${esc(e.id)}">Tieni entrambi</button><button class="btn small dark" data-twindrop="${esc(e.id)}">Togli il nuovo</button></div>` : "";
+}
+function resumedHtml() {
+  const n = (S.jobs || []).filter((j) => j.resumed && j.status !== "error").length;
+  return n ? `<div class="bar"><span class="grow">${esc(n === 1 ? "Ho ripreso il download rimasto a metà." : `Ho ripreso ${n} download rimasti a metà.`)}</span><button class="btn small plain" data-act="dropresumed">${n === 1 ? "Annullalo" : "Annullali"}</button></div>` : "";
+}
+function closeOverlays() { $("#modal").classList.add("hidden"); $("#scrim").classList.add("hidden"); }
 
 /* ------------------------------------------------------------ modal / toast */
 function modal(title, text, buttons) {
@@ -1217,12 +1697,13 @@ function toast(text, kind = "ok") {
 
 /* ------------------------------------------------------------ link input */
 function setHint(html) { put("#hint", html ? `<div class="bar">${html}</div>` : ""); }
-function knownUrl(u) {
-  const id = isYouTube(u) && (u.match(/(?:v=|youtu\.be\/|shorts\/)([\w-]{11})/) || [])[1];
+function sameUrl(u) {
+  const id = isYouTube(u) && (u.match(/(?:v=|youtu\.be\/|shorts\/|live\/)([\w-]{11})/) || [])[1];
   const norm = (x) => (x || "").trim().replace(/^https?:\/\/(www\.)?/i, "").replace(/[#?].*$/, "").replace(/\/+$/, "").toLowerCase();
-  const same = id ? (x) => (x || "").includes(id) : (x) => !!x && norm(x) === norm(u);
-  return (S.history || []).some((e) => same(e.url)) || (S.jobs || []).some((j) => same(j.url));
+  return id ? (x) => (x || "").includes(id) : (x) => !!x && norm(x) === norm(u);
 }
+const ownedBeat = (u) => { const same = sameUrl(u); return (S.history || []).find((e) => !e.missing && (same(e.url) || same(e.sourceUrl))); };
+const knownUrl = (u) => !!ownedBeat(u) || (S.jobs || []).some((j) => sameUrl(u)(j.url));
 async function checkClipboard() {
   const t = await call("readClipboard");
   if (!t || t === lastClipboard) return;
@@ -1230,9 +1711,17 @@ async function checkClipboard() {
   if (isMediaLink(t) && t !== dismissedClip && !knownUrl(t) && !$("#url").value)
     setHint(`<span class="grow">${esc(siteName(t) ? "Hai un link di " + siteName(t) + " negli appunti." : "Hai un link negli appunti.")}</span><button class="btn small dark" id="clipGo">${ic("down", "s")}<span>Scaricalo</span></button><button class="btn small plain" id="clipNo">Ignora</button>`);
 }
-async function submit(url) {
+async function submit(url, again) {
   url = (url || $("#url").value).trim();
   if (!url) { setHint(`<span>Incolla prima un link.</span>`); $("#url").focus(); return; }
+  const many = linksIn(url);
+  if (many.length > 1) { $("#url").value = ""; setHint(""); setPane("list"); return queueAll(many.filter((u) => !knownUrl(u))); }
+  if (isPlaylist(url)) return openPlaylist(url);
+  const owned = !again && ownedBeat(url);
+  if (owned) {
+    setHint(`<span class="grow">Questo beat è già in libreria.</span><button class="btn small dark" data-owned="${esc(owned.id)}">Mostralo</button><button class="btn small plain" data-again="${esc(url)}">Scarica di nuovo</button>`);
+    return;
+  }
   const err = await call("addUrl", url);
   if (err) { setHint(`<span>${esc(err)}</span>`); return; }
   $("#url").value = ""; setHint(""); setPane("list");
@@ -1293,14 +1782,23 @@ $("#tour").addEventListener("click", (ev) => {
 });
 
 /* ============================================================ events */
+function filterByMeta(field, value) {
+  for (const k of ["cat", "genre", "pack", "tag"]) lib[k] = k === field ? value : "";
+  $("#filters").classList.remove("hidden");
+  renderRows();
+  setPane("list");
+}
 $("#linkForm").addEventListener("submit", (ev) => { ev.preventDefault(); submit(); });
 $("#paste").addEventListener("click", async () => {
   const t = await call("readClipboard");
   if (!t) return setHint(`<span>Gli appunti sono vuoti.</span>`);
   $("#url").value = t;
-  if (isLink(t)) submit(t); else setHint(`<span>Negli appunti non c'è un link.</span>`);
+  if (isLink(t) || linksIn(t).length > 1) submit(t); else setHint(`<span>Negli appunti non c'è un link.</span>`);
 });
-$("#openSettings").addEventListener("click", openSettings);
+$("#openSettings").addEventListener("click", () => setPane(pane === "settings" ? "list" : "settings"));
+// a list pasted by hand would lose its line breaks in the field
+$("#url").addEventListener("paste", (ev) => { const t = (ev.clipboardData || {}).getData ? ev.clipboardData.getData("text") : ""; if (linksIn(t).length > 1) { ev.preventDefault(); submit(t); } });
+document.addEventListener("change", (ev) => { const e = selected(); if (ev.target.id === "note" && e) edit(e, { note: ev.target.value.trim() }); });
 $("#openNews").addEventListener("click", () => { setPane(pane === "news" ? "list" : "news"); if ((S.update || {}).justUpdated) call("dismissUpdate"); });
 $("#openFolder").addEventListener("click", () => call("revealFolder"));
 $("#scrim").addEventListener("click", closeOverlays);
@@ -1308,6 +1806,10 @@ $("#libSearch").addEventListener("input", (ev) => { lib.q = ev.target.value.trim
 $("#bpmMin").addEventListener("input", (ev) => { lib.min = ev.target.value; renderRows(); });
 $("#bpmMax").addEventListener("input", (ev) => { lib.max = ev.target.value; renderRows(); });
 $("#keySel").addEventListener("change", (ev) => { lib.key = ev.target.value; renderRows(); });
+$("#catSel").addEventListener("change", (ev) => { lib.cat = ev.target.value; renderRows(); });
+$("#genreSel").addEventListener("change", (ev) => { lib.genre = ev.target.value; renderRows(); });
+$("#packSel").addEventListener("change", (ev) => { lib.pack = ev.target.value; renderRows(); });
+$("#tagSel").addEventListener("change", (ev) => { lib.tag = ev.target.value; renderRows(); });
 $("#sortSel").addEventListener("change", (ev) => { lib.sort = ev.target.value; renderRows(); });
 $("#compatBtn").addEventListener("click", () => {
   if (!selected()) return toast("Seleziona prima un beat", "error");
@@ -1319,7 +1821,11 @@ $("#searchBtn").addEventListener("click", () => {
 });
 $("#filterBtn").addEventListener("click", () => {
   const closed = $("#filters").classList.toggle("hidden");
-  if (closed) { lib.min = lib.max = lib.key = $("#bpmMin").value = $("#bpmMax").value = $("#keySel").value = ""; lib.compat = false; }
+  if (closed) {
+    lib.min = lib.max = lib.key = lib.cat = lib.genre = lib.pack = lib.tag = "";
+    $("#bpmMin").value = $("#bpmMax").value = $("#keySel").value = "";
+    lib.compat = false;
+  }
   renderRows();
 });
 $("#match").addEventListener("input", (ev) => { if (ev.target.id === "projBpm") ev.target.dataset.dirty = "1"; });
@@ -1344,9 +1850,21 @@ $("#clearAll").addEventListener("click", () => {
 });
 
 document.addEventListener("click", async (ev) => {
-  const t = ev.target.closest("[data-pane],[data-mode],[data-ver],[data-full],#disc,[data-cplay],[data-compat],[data-setbpm],[data-setkey],#tap,[data-id],[data-dismiss],[data-retry],[data-act],[data-copy],[data-url],[data-format],[data-lang],[data-tiktok],#checkUpdate,#clipGo,#clipNo,#toggleDesc,#play,#recheck,#chooseFolder,#openFolder2,#update,#openLog,#closeSettings,#replayTour");
+  const t = ev.target.closest("[data-tab],[data-part],[data-flag],[data-browser],[data-site],[data-mute],[data-solo],[data-twinkeep],[data-twindrop],[data-star],[data-only],[data-untag],[data-addtag],[data-kind],[data-cut],[data-track],[data-owned],[data-again],[data-pane],[data-mode],[data-ver],[data-full],#disc,[data-cplay],[data-compat],[data-cat],[data-genre],[data-pack],[data-tag],[data-setbpm],[data-setkey],#tap,[data-id],[data-dismiss],[data-retry],[data-act],[data-copy],[data-url],[data-format],[data-lang],#checkUpdate,#clipGo,#clipNo,#toggleDesc,#play,#recheck,#chooseFolder,#openFolder2,#update,#openLog,#closeSettings,#replayTour");
   if (!t) return;
   const e = selected();
+  if (t.dataset.star) { ev.stopPropagation(); const x = S.history.find((h) => h.id === t.dataset.star); return x && edit(x, { star: !x.star }); }
+  if (t.dataset.only !== undefined) { lib.only = t.dataset.only; return renderRows(); }
+  if (t.dataset.untag && e) return edit(e, { userTags: tagsOf(e).filter((x) => x !== t.dataset.untag) });
+  if (t.dataset.addtag && e) return addTag(e, t.dataset.addtag);
+  if (t.dataset.kind && e) return edit(e, { kind: t.dataset.kind });
+  if (t.dataset.cut && e) return cutAction(e, t.dataset.cut);
+  if (t.dataset.track) return trackAction(t.dataset.track);
+  if (t.dataset.act === "findgrid" && e) return call("findGrid", e.id);
+  if (t.dataset.act === "licensed" && e) return edit(e, { licensed: !e.licensed });
+  if (t.dataset.act === "sync" && e) return followHost(e);
+  if (t.dataset.owned) { $("#url").value = ""; setHint(""); setPane("list"); await call("select", t.dataset.owned); const row = $("#rows .row.sel"); if (row) row.scrollIntoView({ block: "nearest" }); return; }
+  if (t.dataset.again) return submit(t.dataset.again, true);
   if (t.dataset.pane) return setPane(t.dataset.pane === pane ? "list" : t.dataset.pane);
   if (t.dataset.mode) { matchMode = t.dataset.mode; return renderMatch(); }
   if (t.dataset.ver && e) return call("setMatchOn", e.id, t.dataset.ver === "1");
@@ -1356,6 +1874,10 @@ document.addEventListener("click", async (ev) => {
   if (t.dataset.act === "news") { setPane("news"); if ((S.update || {}).justUpdated) call("dismissUpdate"); return; }
   if (t.dataset.cplay) { ev.stopPropagation(); S.preview = await call("previewToggle", t.dataset.cplay); return previewChanged(); }
   if (t.dataset.compat) { lib.compat = false; lib.key = t.dataset.compat; renderKeySelect(); $("#keySel").value = lib.key; $("#filters").classList.remove("hidden"); renderRows(); return setPane("list"); }
+  if (t.dataset.cat) return filterByMeta("cat", t.dataset.cat);
+  if (t.dataset.genre) return filterByMeta("genre", t.dataset.genre);
+  if (t.dataset.pack) return filterByMeta("pack", t.dataset.pack);
+  if (t.dataset.tag) return filterByMeta("tag", t.dataset.tag);
   if (t.dataset.dismiss) return call("dismissJob", t.dataset.dismiss);
   if (t.dataset.retry) { const j = S.jobs.find((x) => x.id === t.dataset.retry); await call("dismissJob", t.dataset.retry); if (j) submit(j.url); return; }
   if (t.dataset.setbpm && e) { taps = []; await call("updateEntry", e.id, { bpm: Number(t.dataset.setbpm) }); return toast(`BPM impostato a ${fmtBpm(t.dataset.setbpm)}`); }
@@ -1365,25 +1887,44 @@ document.addEventListener("click", async (ev) => {
   if (t.dataset.url) return call("openUrl", t.dataset.url);
   if (t.dataset.format) return call("setSettings", { format: t.dataset.format });
   if (t.dataset.lang) { await call("setSettings", { lang: t.dataset.lang }); return location.reload(); }
-  if (t.dataset.tiktok !== undefined) {
-    await call("setSettings", { tiktokBrowser: t.dataset.tiktok });
-    if (t.dataset.tiktok) for (const j of (S.jobs || []).filter((x) => x.errorCode === "tiktok_login")) { await call("dismissJob", j.id); await call("addUrl", j.url); }
-    return;
+  if (t.dataset.browser !== undefined) { await call("setSettings", { tiktokBrowser: t.dataset.browser }); return retryLogins(t.dataset.browser, loginSites()); }
+  if (t.dataset.site) {
+    const on = loginSites().includes(t.dataset.site), next = on ? loginSites().filter((x) => x !== t.dataset.site) : [...loginSites(), t.dataset.site];
+    await call("setSettings", { loginSites: next });
+    if (!on && !(S.settings || {}).tiktokBrowser) toast("Scegli anche il browser da cui leggere il login.");
+    return retryLogins((S.settings || {}).tiktokBrowser, on ? [] : [t.dataset.site]);
   }
+  if (t.dataset.tab) { setTab = t.dataset.tab; renderPane(); $("#pane").scrollTop = 0; return; }
+  if (t.dataset.part) return call("setSettings", { nameParts: PARTS.map(([id]) => id).filter((id) => (id === t.dataset.part) !== nameParts().includes(id)) });
+  if (t.dataset.flag) return call("setSettings", { [t.dataset.flag]: t.getAttribute("aria-checked") !== "true" });
+  if (t.dataset.mute && e) return muteStem(e, t.dataset.mute, false);
+  if (t.dataset.solo && e) return muteStem(e, t.dataset.solo, true);
+  if (t.dataset.twinkeep) { const x = S.history.find((h) => h.id === t.dataset.twinkeep); return x && edit(x, { dupOf: "" }); }
+  if (t.dataset.twindrop) return call("remove", t.dataset.twindrop, true);
   if (t.id === "checkUpdate") return call("checkUpdate");
   if (t.dataset.act === "noteopen") { setPane("news"); $("#pane").scrollTop = 0; return call("closeNotice", t.dataset.notice); }
   if (t.dataset.act === "noteclose") return call("closeNotice", t.dataset.notice);
   if (t.dataset.act === "appupdate") return call("installUpdate");
   if (t.dataset.act === "noticeoff") return call("dismissUpdate");
-  if (t.dataset.act === "tiktok") { openSettings(); $("#tiktokField").scrollIntoView({ block: "center" }); return; }
+  if (t.dataset.act === "logins") return openSettings("login");
+  if (t.dataset.act === "stemsinstall") return call("installStems");
+  if (t.dataset.act === "stemscancel") return call("cancelStems");
+  if (t.dataset.act === "separate" && e) return call("separate", e.id);
+  if (t.dataset.act === "revealstems" && e) return call("revealStems", e.id);
+  if (t.dataset.act === "relink") return call("relink");
+  if (t.dataset.act === "export") { const r = await call("exportLibrary"); return r && toast(r === "ok" ? "Libreria esportata" : "Non sono riuscito a scrivere il file: scegli un'altra cartella.", r === "ok" ? "ok" : "error"); }
+  if (t.dataset.act === "import") {
+    const n = await call("importLibrary");
+    if (typeof n !== "number") return;
+    const lost = (S.history || []).filter((x) => x.missing).length;
+    return toast(n < 0 ? "Questo file non è una libreria di BeatGrab." : n === 0 ? "Nessun beat nuovo: li avevi già tutti." : lost ? `Aggiunti ${n} beat. Se mancano i file, usa Ricollega.` : `Aggiunti ${n} beat`, n < 0 ? "error" : "ok");
+  }
+  if (t.dataset.act === "diag") { await call("copyText", cleanDiagnostics(await call("diagnostics") || {})); return toast("Diagnostica copiata"); }
+  if (t.dataset.act === "dropresumed") { for (const j of (S.jobs || []).filter((x) => x.resumed)) await call("dismissJob", j.id); return; }
   if (t.dataset.act === "youtube" && e) return call("openUrl", e.url);
   if (t.dataset.act === "reveal" && e) { const ok = await call("reveal", e.id); if (!ok) toast("Il file non c'è più: è stato spostato o eliminato.", "error"); return; }
   if (t.dataset.act === "resetvals" && e) return call("updateEntry", e.id, { reset: true });
-  if (t.dataset.act === "remove" && e) return modal(`Rimuovere “${beatName(e.title)}”?`, "Puoi toglierlo solo dalla libreria o spostare anche il file nel Cestino.", [
-    { label: "Annulla", cls: "plain" },
-    { label: "Solo dalla libreria", run: () => call("remove", e.id, false) },
-    { label: "Sposta nel Cestino", cls: "dark", run: () => call("remove", e.id, true) },
-  ]);
+  if (t.dataset.act === "remove" && e) return askRemove(e);
   if (t.id === "clipGo") { setHint(""); return submit(lastClipboard); }
   if (t.id === "clipNo") { dismissedClip = lastClipboard; return setHint(""); }
   if (t.id === "toggleDesc") { showFullDesc = !showFullDesc; return renderPane(); }
@@ -1393,19 +1934,45 @@ document.addEventListener("click", async (ev) => {
   if (t.id === "openFolder2") return call("revealFolder");
   if (t.id === "update") return call("updateEngine");
   if (t.id === "openLog") return call("openLog");
-  if (t.id === "closeSettings") return closeOverlays();
   if (t.id === "replayTour") return startTour();
   if (t.dataset.id) {
     if (t.dataset.id !== S.selectedId) { showFullDesc = false; taps = []; await call("select", t.dataset.id); }
   }
 });
+async function retryLogins(browser, sites) {
+  if (browser) for (const j of (S.jobs || []).filter((x) => sites.some((n) => x.errorCode === n + "_login"))) { await call("dismissJob", j.id); await call("addUrl", j.url); }
+}
+function askRemove(e) {
+  return modal(`Rimuovere “${beatName(e.title)}”?`, "Puoi toglierlo solo dalla libreria o spostare anche il file nel Cestino.", [
+    { label: "Annulla", cls: "plain" },
+    { label: "Solo dalla libreria", run: () => call("remove", e.id, false) },
+    { label: "Sposta nel Cestino", cls: "dark", run: () => call("remove", e.id, true) },
+  ]);
+}
+async function followHost(e) {
+  const on = !S.sync || S.sync === "off";
+  S.sync = on ? "loading" : "off"; renderBeat();
+  if (on && !e.grid) call("findGrid", e.id);
+  await call("setSync", on);
+  if (on) toast(S.sync === "tempo" ? "Il beat e il progetto hanno tempi diversi: adatta prima la traccia." : S.sync === "ready" ? "Adesso premi play in FL Studio: il beat parte con il progetto." : e.grid ? "Preparo il beat, un attimo…" : "Cerco le battute, un attimo…", S.sync === "tempo" ? "error" : "ok");
+}
 document.addEventListener("keydown", (ev) => {
+  if (ev.target.id === "newTag" && ev.key === "Enter") { const e = selected(); if (e) { addTag(e, ev.target.value); const f = $("#newTag"); if (f) { f.value = ""; f.focus(); } } return; }
+  if (ev.target.id === "note" && ev.key === "Enter") return ev.target.blur();
   if (ev.key === "Escape") { if (tourIdx >= 0) endTour(); else if ($("#scrim").classList.contains("hidden")) setPane("list"); closeOverlays(); return; }
   const card = ev.target.closest && ev.target.closest(".row");
   if (card && ev.target === card && (ev.key === "Enter" || ev.key === " ")) { ev.preventDefault(); card.click(); return; }
   const typing = /INPUT|TEXTAREA|SELECT/.test(ev.target.tagName);
   if (typing || tourIdx >= 0) return;
-  if (ev.target.closest("button")) return;
+  if (ev.target.closest("button") && (ev.key === " " || ev.key === "Enter")) return;   // the button answers those
+  const key = ev.key.toLowerCase(), cur = selected(), open = $("#scrim").classList.contains("hidden");
+  if (!ev.metaKey && !ev.ctrlKey && !ev.altKey && open) {
+    if (key === "/") { ev.preventDefault(); setPane("list"); if (!$("#lhead").classList.contains("search")) $("#searchBtn").click(); else $("#libSearch").focus(); return; }
+    if (cur && !cur.demo && key === "f") return edit(cur, { star: !cur.star });
+    if (cur && !cur.demo && key === "l" && !isShot(cur)) { if (cur.grid && cutState(cur).len) return loopBars(cur); return setPane("cut"); }
+    if (cur && !cur.demo && key === "m") { const b = $('#match [data-act="match"]:not(:disabled)'); if (b) b.click(); return; }
+    if (cur && !cur.demo && (key === "delete" || key === "backspace")) { ev.preventDefault(); return askRemove(cur); }
+  }
   if (ev.key === " " && selected()) { ev.preventDefault(); if ($("#play")) $("#play").click(); }
   if ((ev.key === "t" || ev.key === "T") && selected()) { if (pane !== "info") setPane("info"); tap(); }
 });
@@ -1430,7 +1997,7 @@ window.addEventListener("drop", (ev) => {
   const u = (ev.dataTransfer.getData("text/uri-list") || ev.dataTransfer.getData("text/plain") || "").split("\n")[0].trim();
   if (u) { $("#url").value = u; submit(u); }
 });
-window.addEventListener("resize", () => { fitInk(); requestAnimationFrame(drawWave); if (tourIdx >= 0) showTour(); });
+window.addEventListener("resize", () => { fitInk(); requestAnimationFrame(() => { drawWave(); drawCut(); }); if (tourIdx >= 0) showTour(); });
 window.addEventListener("focus", checkClipboard);
 setInterval(() => { if (document.visibilityState === "visible") checkClipboard(); }, 2500);
 
@@ -1444,6 +2011,14 @@ const Mock = {
     if (name === "getNotices") return Promise.resolve(location.hash.includes("note") ? [{ id: "demo", accent: "#ffd43b", it: { title: "Avviso di prova", text: "Come appare un annuncio", open: "Scopri", name: "Avviso", body: ["Testo dell'annuncio."], go: "Apri", url: "https://luigicarmone.com/", small: "Una nota." }, en: { title: "Test notice", text: "What an announcement looks like", open: "See it", name: "Notice", body: ["The announcement."], go: "Open", url: "https://luigicarmone.com/", small: "A note." } }] : []);
     if (name === "closeNotice") { st.settings.closedNotices = [...(st.settings.closedNotices || []), params[0]]; setTimeout(() => { S = st; render(); }); }
     if (name === "readClipboard") return Promise.resolve("");
+    if (name === "updateEntry") { const x = st.history.find((h) => h.id === params[0]); if (x) for (const k of ["star", "userTags", "note", "licensed", "kind", "cut", "bpm"]) if (k in params[1]) x[k] = params[1][k]; setTimeout(() => { S = st; render(); }); }
+    if (name === "previewLoop") { st.preview = { id: params[0], playing: !st.preview.playing, loop: true, loopStart: 27, loopLength: 12.8, position: 27, length: 114 }; return Promise.resolve(st.preview); }
+    if (name === "setSettings") { Object.assign(st.settings, params[0]); setTimeout(() => { S = st; render(); }); }
+    if (name === "setStemsOff") st.history.find((x) => x.id === params[0]).stemsOff = params[1];
+    if (name === "diagnostics") return Promise.resolve({ version: "1.3.0", wrapper: "VST3", host: "FL Studio", system: "Mac OS 26", engine: st.engine, format: "wav", beats: 7, log: "==== download --url https://a.b/c\nyt_dlp.utils.DownloadError: ERROR: [youtube] abcDEF12345: Video 'My secret beat' unavailable https://a.b/c\nFileNotFoundError: [Errno 2] No such file: '/Users/me/Music/x.wav'" });
+    if (name === "setSync") { st.sync = params[0] ? "ready" : "off"; setTimeout(() => { S = st; render(); }); }
+    if (name === "peaks") return Promise.resolve(Array.from({ length: params[3] }, (_, i) => (i % 28 < 2 ? .95 : i % 14 < 2 ? .6 : .22) * (.8 + ((i * 37) % 11) / 55)));
+    if (name === "expand") setTimeout(() => playlistRead({ title: "Dark beats", tracks: ["NEON", "GHOST", "VELVET", "ASH"].map((n, i) => ({ url: "https://youtu.be/xxxxxxxxxx" + i, title: n, uploader: "prodbyvex", duration: 150 + i * 9 })) }), 200);
     if (name === "previewToggle") { st.preview = { id: params[0], playing: !st.preview.playing, position: 41, length: 114 }; return Promise.resolve(st.preview); }
     return Promise.resolve(null);
   },
@@ -1461,12 +2036,12 @@ if (!hasJuce) {
     update: { notes: "## Novità\n- **Stem**: separa voce e batteria\n- Correzioni", current: "1.1.0", version: "1.2.0", available: h.includes("upd"), justUpdated: h.includes("done"), page: "https://github.com/" },
     selectedId: h.includes("empty") ? "" : h.includes("song") ? "w" : h.includes("local") ? "e" : "a",
     jobs: h.includes("empty") || h.includes("quiet") ? [] : [{ id: "j1", url: "u", status: "running", stage: "downloading", label: "Download audio…", pct: 62, title: "[FREE] Travis Scott Type Beat \"NEON\"", text: { bpm: 142, bpm_source: "title" } },
-      { id: "j4", url: "https://www.tiktok.com/@x/video/1", status: "error", errorCode: "tiktok_login", error: "TikTok da questa connessione mostra i video solo a chi ha fatto il login.", title: "TikTok" },
+      { id: "j4", url: "https://www.tiktok.com/@x/video/1", status: "error", errorCode: "tiktok_login", error: "TikTok mostra questo contenuto solo a chi ha fatto il login.", title: "TikTok" },
       { id: "j5", url: "https://music.apple.com/us/album/example/123456", status: "error", error: "Apple Music, Deezer, Tidal e Amazon Music sono protetti (DRM): incolla il link YouTube o SoundCloud dello stesso brano." },
       { id: "j6", url: "https://www.youtube.com/watch?v=N38jjmtztTE", status: "running", stage: "metadata" },
       { id: "j2", kind: "analyze", status: "running", label: "Analisi BPM e tonalità…", title: "Loop 04" }, { id: "j3", kind: "analyze", status: "queued", title: "Loop 05" }],
     history: h.includes("empty") ? [] : [
-      { id: "a", title: "[FREE] GUNNA X FUTURE TYPE BEAT \"HARDER” |  150 BPM • F# Minor", uploader: "kever", thumbnail: "https://i.ytimg.com/vi/r0x8ZKVkOMg/mqdefault.jpg", url: "u", file: "/x/a.wav", bpm: 150, key: K("F#m"), match: h.includes("fit") ? { bpm: 140, semitones: 3, key: K("Am"), on: true } : undefined,
+      { id: "a", star: true, userTags: ["dark"], note: "Strofa sulle battute 17–24", grid: { first: .62, bars: 70, sure: .8, drift: 0, empty: true, suggest: { start: 17, len: 8 } }, cut: h.includes("cut") ? { start: 17, len: 8 } : undefined, title: "[FREE] GUNNA X FUTURE TYPE BEAT \"HARDER” |  150 BPM • F# Minor", uploader: "kever", thumbnail: "https://i.ytimg.com/vi/r0x8ZKVkOMg/mqdefault.jpg", url: "u", file: "/x/a.wav", bpm: 150, key: K("F#m"), match: h.includes("fit") ? { bpm: 140, semitones: 3, key: K("Am"), on: true } : undefined,
         text: { bpm: 150, key: K("F#m"), bpm_source: "title", key_source: "description", key_snippet: "Key: F# minor | Tempo: 130 BPM | Length: 1:54" },
         analysis: { bpm: 150, bpm_candidates: [{ bpm: 75 }, { bpm: 100 }], key: Object.assign(K("F#m"), { confidence: 0.9 }), duration: 114, peaks },
         description: "Key: F# minor | Tempo: 130 BPM\n\nThis beat is free for non-profit use only. Purchase: https://bsta.rs/abc" },
@@ -1475,6 +2050,10 @@ if (!hasJuce) {
       { id: "c", title: "[FREE] Melodic Type Beat - \"BLUR\" - Dark Beat 125 BPM", uploader: "Robert Tar", thumbnail: "https://i.ytimg.com/vi_webp/VlEjiPvxEAA/mqdefault.webp", url: "u", file: "/x/c.wav", bpm: 125, key: K("C#m"), text: { bpm: 125, bpm_source: "title" }, analysis: { bpm: 125, key: K("C#m"), duration: 160, peaks } },
       { id: "d", title: "ANNA - 30°C (Official Video)", uploader: "ANNA", thumbnail: "https://i.ytimg.com/vi/RVAsByltnWo/mqdefault.jpg", url: "u", file: "/x/d.wav", bpm: 130, key: K("Bm"), text: {}, db: { found: true, bpm: 130, key: K("Bm") }, analysis: { bpm: 130, key: K("Bm"), duration: 150, peaks } },
       { id: "e", title: "Loop 03 - 92 BPM Am", local: true, file: "/x/e.wav", bpm: 92, key: K("Am"), text: { bpm: 92, bpm_source: "filename" }, analysis: { bpm: 92, key: K("Am"), duration: 30, peaks } },
+      { id: "s", title: "Soul sample from Reworked Soul Selections", uploader: "Sample Magic", url: "https://splice.com/sounds/sample/35a7f76a86c98f477f9fc8d828fda06f6aa753d85224e9cb5948f428d5ee6f40", file: "/x/s.wav", bpm: 90, key: K("Em"),
+        splice: { pack: "Reworked Soul Selections", packUrl: "https://splice.com/sounds/packs/sample-magic/reworked-soul-selections", category: "loop",
+          genres: ["soul", "hip hop", "boom bap"], tags: ["music", "hip hop", "soul", "vinyl", "boom bap"] },
+        text: { bpm: 90, bpm_source: "page", key: K("Em"), key_source: "page" }, analysis: { bpm: 90, key: K("Em"), duration: 4, peaks } },
       { id: "f", title: "old_sample", local: true, missing: true, file: "/x/f.wav", bpm: 88, key: K("Dm"), analysis: { bpm: 88, key: K("Dm") } },
     ],
   };
@@ -1485,11 +2064,11 @@ if (!hasJuce) {
   S = await call("getState");
   notices = (await call("getNotices")) || [];
   setLanguage(S.lang || ((S.settings || {}).lang && S.settings.lang !== "auto" ? S.settings.lang : (navigator.language || "it").toLowerCase().startsWith("it") ? "it" : "en"));
-  if (!hasJuce) { if (location.hash.includes("info")) pane = "info"; if (location.hash.includes("news")) pane = "news"; if (location.hash.includes("proj")) matchMode = "proj"; }
+  if (!hasJuce) { if (location.hash.includes("info")) pane = "info"; for (const [id] of TABS) if (location.hash.includes("tab" + id)) { pane = "settings"; setTab = id; } if (location.hash.includes("stems")) { pane = "stems"; const x = S.history[0]; S.stems = { installed: !location.hash.includes("stemsno") }; if (location.hash.includes("stemsok")) Object.assign(x, { stemsReady: true, stemsOff: ["vocals"], cut: { start: 17, len: 8 }, stems: { peaks: Object.fromEntries(STEMS.map(([k], n) => [k, Array.from({ length: 240 }, (_, i) => [(i % 60 > 20 ? .5 : .02), i % 8 ? .15 : .9, .7, .3 + .3 * Math.sin(i / 9)][n])])) } }); } if (location.hash.includes("asks")) { S.history[1].dupOf = "a"; S.jobs.push({ id: "r", url: "https://a.b/c", title: "FROST", status: "queued", resumed: true }); } if (location.hash.includes("cut")) pane = "cut"; if (location.hash.includes("playlist")) { S.history[0].thumbnail = ""; openPlaylist("https://www.youtube.com/playlist?list=x"); } if (location.hash.includes("shot")) S.history[0].kind = "one-shot"; if (location.hash.includes("news")) pane = "news"; if (location.hash.includes("proj")) matchMode = "proj"; }
   render();
   if (document.fonts) document.fonts.ready.then(fitInk);
   checkClipboard();
-  if (!hasJuce && location.hash.includes("set")) openSettings();
+  if (!hasJuce && location.hash.includes("set")) openSettings("file");
   if (S.settings && !S.settings.onboarded && S.setup && S.setup.ok) setTimeout(startTour, 400);
   const st = !hasJuce && /step(\d)/.exec(location.hash);
   if (st) setTimeout(() => { tourIdx = Number(st[1]); showTour(); }, 900);

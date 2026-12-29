@@ -7,14 +7,23 @@ Talks to the plugin with one JSON object per line on stdout. Everything else
 (yt-dlp logs, warnings) goes to stderr.
 
 Commands:
-  download --url URL --out DIR [--format wav|mp3] [--tiktok-browser NAME]
+  download --url URL --out DIR [--format wav|wav24|aiff|flac|mp3]
   analyze  --file PATH
+  grid     --file PATH --bpm N    where bar 1 starts, and a good loop
+  expand   --url URL              the tracks of a playlist
+  retag    --id ID                name and tags follow a corrected BPM or key
+  prints                          sound prints for beats that have none yet
+  relink   --folder DIR           finds missing files by name, then by sound
+  stems-install                   a separate environment with Demucs, on request
+  stems    --file PATH --out DIR  voice, drums, bass, other (run by that environment)
   check
   update                          yt-dlp and the other engine packages
   app-check   --current X.Y.Z     is there a newer BeatGrab release on GitHub?
   app-update  --current X.Y.Z     download it and replace the installed plugin
 """
 import argparse
+import contextlib
+import hashlib
 import json
 import os
 import re
@@ -22,13 +31,16 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import traceback
+import urllib.parse
 
 # ---------------------------------------------------------------- output ----
 # yt-dlp and friends like to print to stdout; keep the real stdout for events.
 _EVENTS = os.fdopen(os.dup(1), "w", buffering=1, encoding="utf-8")
 sys.stdout = sys.stderr
 
+APP_DIR = os.path.dirname(os.path.abspath(__file__))
 IS_WIN = os.name == "nt"
 if IS_WIN:
     _local = os.environ.get("LOCALAPPDATA", "")
@@ -49,8 +61,8 @@ os.environ["PATH"] = os.pathsep.join(
 )
 
 
-def emit(kind, **data):
-    data["type"] = kind
+def emit(event, /, **data):
+    data["type"] = event
     _EVENTS.write(json.dumps(data, ensure_ascii=False) + "\n")
     _EVENTS.flush()
 
@@ -318,11 +330,17 @@ def detect_bpm(y, sr):
             "bpm_candidates": candidates}
 
 
+MIN_ANALYSIS_SECONDS = 5
+
+
 def analyze_file(path):
     stage("analyzing", "Analisi BPM e tonalità…")
     y, sr = decode_mono(path)
-    if y.size < sr * 5:
-        raise RuntimeError("Audio troppo corto per l'analisi.")
+    if not y.size:
+        raise RuntimeError("In questo file non c'è audio.")
+    if y.size < sr * MIN_ANALYSIS_SECONDS:   # a one-shot: keep the sound, don't guess its values
+        return {"bpm": None, "key": None, "short": True,
+                "duration": round(y.size / sr, 1), "peaks": waveform_peaks(y)}
     # cap at ~4 minutes for speed
     y_a = y[: sr * 240]
     out = detect_bpm(y_a, sr)
@@ -341,6 +359,217 @@ def waveform_peaks(y, n=360):
     peaks = trimmed.max(axis=1)
     peaks = peaks / (peaks.max() + 1e-9)
     return [round(float(p), 3) for p in peaks]
+
+
+# ------------------------------------------------- bars, loops, one-shots ----
+def _attack_curves(y, sr):
+    """Attack curves with a 3 ms step (whole band, kick band) and the level: In Time's analysis."""
+    import numpy as np
+    from scipy.signal import lfilter
+
+    step = 64
+    n = y.size // step
+    a = 1 - np.exp(-2 * np.pi * 140 / sr)
+    low = lfilter([a], [1, a - 1], lfilter([a], [1, a - 1], y))
+    curve = lambda x: np.log1p(200 * np.sqrt((x[: n * step].reshape(n, step) ** 2).mean(axis=1)))
+
+    def rise(v):
+        out = np.zeros(n)
+        out[4:] = np.maximum(0, v[4:] - v[:-4])
+        return out
+
+    level = curve(y)
+    return rise(level), rise(curve(low)), level, sr / step
+
+
+def _fold(curve, rate, period):
+    """The curve laid over itself every `period` seconds; the mean is 1."""
+    import numpy as np
+
+    bins = max(8, int(round(period * rate)))
+    at = ((np.arange(curve.size) / rate / period) % 1 * bins).astype(int) % bins
+    out = np.bincount(at, weights=curve, minlength=bins)
+    out = (np.roll(out, 1) + 2 * out + np.roll(out, -1)) / 4
+    return out * bins / (out.sum() or 1)
+
+
+def _wander(full, rate, bpm):
+    """How far the beat strays from a rigid grid, in seconds: a live or changing tempo."""
+    import numpy as np
+
+    half = 30 / bpm
+    parts = min(12, int(full.size / rate / 8))
+    prev, pos, low, high = None, 0.0, 0.0, 0.0
+    size = full.size // parts if parts else 0
+    for p in range(parts):
+        # each part is folded on the song's own clock, so the phases compare
+        masked = np.zeros(full.size)
+        masked[p * size: (p + 1) * size] = full[p * size: (p + 1) * size]
+        v = _fold(masked, rate, half)
+        if v.max() < 1.8:   # no clear beat here: an intro, a pause
+            continue
+        if prev is not None:
+            n = v.size
+            shift = max(range(-(n // 4), n // 4 + 1), key=lambda k: float(prev @ np.roll(v, -k)))
+            pos += shift / n * half
+            low, high = min(low, pos), max(high, pos)
+        prev = v
+    return high - low
+
+
+def _attack(y, sr, at, reach=.03):
+    """The moment the sound near `at` begins, to the millisecond."""
+    import numpy as np
+
+    n = max(1, sr // 1000)
+    a = max(0, int((at - reach) * sr))
+    part = y[a: int((at + reach + .03) * sr)]
+    part = part[: part.size // n * n]
+    if part.size < n * 10:
+        return at
+    e = np.sqrt((part.reshape(-1, n) ** 2).mean(axis=1))
+    ahead = np.array([e[i: i + 15].mean() for i in range(e.size)])
+    behind = np.array([e[max(0, i - 8): i].mean() if i else 0.0 for i in range(e.size)])
+    if a == 0 and e[:3].max() > e.max() * .1:
+        return 0.0
+    gain = (ahead - behind)[: int(reach * 2000) + 1]
+    i = int(gain.argmax())
+    if gain[i] < e.max() * .15:   # nothing starts here: trust the grid
+        return at
+    return (a + i * n) / sr
+
+
+def detect_grid(y, sr, bpm):
+    """Where bar 1 starts, for a steady tempo, and the best stretch to loop."""
+    import numpy as np
+    import librosa
+
+    beat, dur = 60.0 / bpm, y.size / sr
+    if dur < beat * 4 - .1:
+        return None
+    full, low, level, rate = _attack_curves(y, sr)
+    if not full.any():
+        return None
+
+    pulse = _fold(full, rate, beat) + _fold(low, rate, beat)
+    phase = (int(pulse.argmax()) + .5) / pulse.size * beat - .004   # the curve peaks 4 ms after the hit
+    if phase > beat - .03:   # the file opens right on the beat
+        phase -= beat
+
+    # Which of the four beats opens the bar: kick, new chord and new level land there.
+    count = int((dur - phase) / beat + .02)
+    at = phase + np.arange(count) * beat
+    span = lambda v, a, z, r: v[..., max(0, int(round(a * r))): max(int(round(a * r)) + 1, int(round(z * r)), 1)]
+    kick = np.array([low[max(0, int(a * rate) - 6): max(1, int(a * rate) + 10)].max(initial=0) for a in at])
+    loud = np.array([span(level, a, a + beat, rate).mean() for a in at])
+    hop = 512
+    chroma = librosa.feature.chroma_stft(y=y, sr=sr, hop_length=hop, n_fft=2048)
+    seg = np.array([span(chroma, a, a + beat, sr / hop).mean(axis=1) for a in at])
+    seg /= np.linalg.norm(seg, axis=1, keepdims=True) + 1e-9
+    chord, section = np.zeros(count), np.zeros(count)
+    for i in range(2, count - 1):   # two beats against two: a snare every other beat cancels out
+        a, b = seg[i - 2] + seg[i - 1], seg[i] + seg[i + 1]
+        chord[i] = 1 - float(a @ b / (np.linalg.norm(a) * np.linalg.norm(b) + 1e-9))
+    for i in range(4, count - 3):
+        section[i] = (loud[i: i + 4].mean() - loud[i - 4: i].mean()) ** 2
+    score = np.zeros(4)
+    for votes, floor in ((kick, 0), (chord, .03), (section, .02)):   # floor: no chords or no sections, no say
+        each = np.array([votes[k::4].mean() if votes[k::4].size else 0 for k in range(4)])
+        score += each * 4 / ((each.sum() + floor) or 1)
+    heard = np.flatnonzero(loud > loud.max() * .1)
+    opening = int(heard[0]) if heard.size else 0
+    score[opening % 4] += .7   # music made in a DAW usually opens on bar 1
+    k = int(score.argmax())
+    ranked = np.sort(score)
+    while k < opening:
+        k += 4
+
+    first = _attack(y, sr, max(0.0, phase + k * beat))
+    drift = _wander(full, rate, bpm)
+    clear = min(1.0, max(0.0, (float(pulse.max()) - 2.5) / 3)) * min(1.0, float(ranked[-1] - ranked[-2]) / .8)
+    bars = int((dur - first + .05) / (4 * beat))
+    lead = y[: max(0, int((first - .004) * sr))]   # nothing to lose before bar 1? Then the file can simply start there
+    empty = not lead.size or float(np.sqrt((lead ** 2).mean())) < float(np.sqrt((y ** 2).mean())) * .03
+    return {"empty": empty, "bpm": bpm, "first": round(float(first), 4), "bars": bars, "drift": round(float(drift), 3),
+            "sure": round(0.0 if drift > .05 else clear, 2),
+            "suggest": suggest_loop(y, sr, first, beat * 4, bars)}
+
+
+def suggest_loop(y, sr, first, bar, bars):
+    """The 8 (or 4) bars that come round best: full level, and what follows sounds like how they begin."""
+    import numpy as np
+    import librosa
+
+    if bars < 4:
+        return None
+    hop = 512
+    mel = librosa.power_to_db(librosa.feature.melspectrogram(y=y, sr=sr, n_mels=32, hop_length=hop), ref=np.max)
+    feats, level = [], []
+    for b in range(bars):
+        a, z = int((first + b * bar) * sr / hop), int((first + (b + 1) * bar) * sr / hop)
+        part = mel[:, a:max(z, a + 8)]
+        cells = [c.mean(axis=1) for c in np.array_split(part, 8, axis=1) if c.shape[1]]
+        v = np.concatenate(cells + [np.full(32, -80.)] * (8 - len(cells)))
+        feats.append(v)
+        level.append(part.mean())
+    f = np.array(feats)
+    level = np.array(level)
+    top = np.percentile(level, 90)
+    dist = lambda a, b: float(np.sqrt(((f[a] - f[b]) ** 2).mean()))
+    best = None
+    for size in (8, 4):
+        if bars < size:
+            continue
+        for s in range(0, bars - size + 1, 4 if bars >= 16 else 1):
+            wrap = dist(s, s + size) if s + size < bars else 6.0       # the bar after should sound like the first
+            quiet = max(0.0, float(top - level[s: s + size].min()))    # breaks and fades make poor loops
+            cost = wrap + 1.2 * quiet + .01 * s + (2.0 if size == 4 else 0)
+            if best is None or cost < best[0]:
+                best = (cost, s, size)
+    return {"start": best[1] + 1, "len": best[2]}
+
+
+def sound_kind(y, sr, bpm=None):
+    """'one-shot' or 'loop' for short sounds, None for whole tracks."""
+    import numpy as np
+
+    dur = y.size / sr
+    if dur > 40:
+        return None
+    if bpm:
+        bars = dur * bpm / 240
+        near = min((1, 2, 4, 8, 16), key=lambda n: abs(bars - n))
+        if abs(bars - near) / near < .03:
+            return "loop"
+    n = max(1, y.size // 24)
+    level = np.sqrt((y[: n * 24].reshape(-1, n) ** 2).mean(axis=1)) if y.size >= 24 else np.array([1.])
+    full, _, _, rate = _attack_curves(y, sr)
+    step = 1 / rate
+    hits = np.flatnonzero(full > full.max(initial=0) * .4) * step if full.size else np.array([])
+    separate = 1 + int((np.diff(hits) > .09).sum()) if hits.size else 0
+    fades = level[-4:].mean() < level.max() * .25
+    if dur < 5:
+        return "one-shot" if separate <= 2 or (fades and dur < 1.5) else "loop"
+    return "one-shot" if separate <= 1 and fades else "loop"
+
+
+def structure(path, bpm):
+    """Bars and kind of sound for a file whose BPM is settled. Never fails a download: it's an extra."""
+    try:
+        y, sr = decode_mono(path)
+        kind = sound_kind(y, sr, bpm)
+        grid = detect_grid(y[: sr * 600], sr, float(bpm)) if bpm and kind != "one-shot" else None
+        return {k: v for k, v in (("kind", kind), ("grid", grid)) if v}
+    except Exception as e:  # noqa: BLE001
+        print("structure:", repr(e), file=sys.stderr)
+        return {}
+
+
+def cmd_grid(path, bpm):
+    if not os.path.isfile(path):
+        raise RuntimeError("File non trovato: è stato spostato o eliminato?")
+    y, sr = decode_mono(path)
+    emit("grid", grid=detect_grid(y[: sr * 600], sr, bpm))
 
 
 # ------------------------------------------------------- online database ---
@@ -656,8 +885,80 @@ def _splice_page_key(asset):
     return parsed[0] if parsed else None
 
 
+def _splice_meta_list(values):
+    """Trimmed, unique labels, keeping their original order."""
+    out, seen = [], set()
+    for value in values or []:
+        if not isinstance(value, str):
+            continue
+        text = " ".join(value.split()).strip()
+        if text and text.casefold() not in seen:
+            seen.add(text.casefold())
+            out.append(text)
+    return out
+
+
+def _splice_pack_and_tags(asset):
+    """(pack, pack_url, provider, category, genres, tags) from a sample's page JSON."""
+    if not isinstance(asset, dict):
+        return None, None, None, None, [], []
+
+    parents = asset.get("parents")
+    items = parents.get("items") if isinstance(parents, dict) else None
+    items = [p for p in (items or []) if isinstance(p, dict)]
+    parent = next((p for p in items if p.get("__typename") == "PackAsset"), items[0] if items else {})
+
+    pack = parent.get("name")
+    pack = (" ".join(pack.split()).strip() or None) if isinstance(pack, str) else None
+
+    provider_obj = parent.get("provider")
+    provider = provider_obj.get("name") if isinstance(provider_obj, dict) else None
+    provider = (" ".join(provider.split()).strip() or None) if isinstance(provider, str) else None
+
+    pack_url = None
+    slug = parent.get("permalink_slug")
+    base = parent.get("permalink_base_url")
+    if isinstance(base, str) and isinstance(slug, str) and base.strip() and slug.strip():
+        url = base.strip().rstrip("/") + "/" + slug.strip().strip("/")
+        if url.lower().startswith(("http://", "https://")):
+            pack_url = url
+    if not pack_url and isinstance(slug, str) and slug.strip() and isinstance(provider_obj, dict):
+        provider_slug = provider_obj.get("permalink_slug")
+        if isinstance(provider_slug, str) and provider_slug.strip():
+            # Splice's own pack URLs: /sounds/packs/<provider>/<pack>
+            pack_url = f"https://splice.com/sounds/packs/{provider_slug.strip().strip('/')}/{slug.strip().strip('/')}"
+
+    raw_category = str(asset.get("asset_category_slug") or "").strip().lower()
+    category = {
+        "oneshot": "one-shot", "one_shot": "one-shot", "one-shot": "one-shot", "one shot": "one-shot",
+        "loop": "loop", "loops": "loop",
+    }.get(raw_category, raw_category or None)
+
+    raw_tags = asset.get("tags")
+    tag_labels, genre_labels = [], []
+    for tag in raw_tags if isinstance(raw_tags, list) else []:
+        if isinstance(tag, dict):
+            label = tag.get("label") or tag.get("name")
+            taxonomy = tag.get("taxonomy")
+            taxonomy_name = str(taxonomy.get("name") or "").strip().lower() if isinstance(taxonomy, dict) else ""
+        else:
+            label, taxonomy_name = tag, ""
+        if not isinstance(label, str):
+            continue
+        label = " ".join(label.split()).strip()
+        if not label:
+            continue
+        tag_labels.append(label)
+        if taxonomy_name == "genre":
+            genre_labels.append(label)
+
+    main_genre = parent.get("main_genre")
+    genres = _splice_meta_list(([main_genre] if isinstance(main_genre, str) else []) + genre_labels)
+    return pack, pack_url, provider, category, genres, _splice_meta_list(tag_labels)
+
+
 def _splice_sample_meta(page_url):
-    """Title/description/thumbnail plus page BPM/key for a Splice sample page."""
+    """Title, thumbnail, page BPM/key and pack/genre/tag metadata for a Splice sample page."""
     import html as _html
     page = _splice_get_page(page_url)
 
@@ -700,19 +1001,26 @@ def _splice_sample_meta(page_url):
             if 20 <= val <= 400:
                 bpm = int(val) if val.is_integer() else round(val, 2)
 
+    pack, pack_url, provider, category, genres, tags = _splice_pack_and_tags(asset)
     return {
         "title": title,
         "description": meta("og:description", "description") or "",
         "thumbnail": meta("og:image"),
-        "uploader": "Splice",
+        "uploader": provider or "Splice",
         "webpage_url": meta("og:url") or page_url,
         "bpm": bpm,
         "key": _splice_page_key(asset),
+        "provider": provider,
+        "pack": pack,
+        "packUrl": pack_url,
+        "category": category,
+        "genres": genres,
+        "tags": tags,
     }
 
 
 def _splice_pack_demo(page):
-    """(demo_url, title, description, thumbnail) from a Splice pack page's HTML."""
+    """(demo_url, title, description, thumbnail, pack_name) from a Splice pack page's HTML."""
     import html as _html
 
     def meta(prop):
@@ -721,8 +1029,10 @@ def _splice_pack_demo(page):
 
     title = meta("title") or "Splice pack"
     title = re.sub(r"\s*\|\s*Splice(?: Sounds)?\s*$", "", title)
+    pack = None
     m = re.match(r"(.+?):\s.*?\bby\s+(.+)$", title)  # pack: "Name: Hip Hop Sample Pack by Vendor"
     if m:
+        pack = m.group(1).strip() or None
         title = f"{m.group(1)} - {m.group(2)} (Splice demo)"
     thumb = meta("image")
 
@@ -742,7 +1052,7 @@ def _splice_pack_demo(page):
         from collections import Counter
         found = Counter(re.findall(demo_re, page)).most_common(1)
         demo = found[0][0] if found else None
-    return demo, title, meta("description") or "", thumb
+    return demo, title, meta("description") or "", thumb, pack
 
 
 def _resolve_splice(url):
@@ -766,11 +1076,16 @@ def _resolve_splice(url):
         if getattr(e, "code", None) == 404:
             raise RuntimeError("Pack Splice non trovato: controlla il link.")
         raise RuntimeError("Non riesco a raggiungere il sito: controlla il link e la connessione.")
-    demo, title, description, thumb = _splice_pack_demo(page)
+    demo, title, description, thumb, pack = _splice_pack_demo(page)
     if not demo:
         raise RuntimeError("Questo pack Splice non ha una demo pubblica da scaricare.")
+    pack = pack or re.sub(r"[-_]+", " ", m.group(2)).strip().title() or None
+    splice = {"packUrl": page_url}
+    if pack:
+        splice["pack"] = pack
     return demo, {"title": title, "description": description, "thumbnail": thumb,
-                  "uploader": m.group(1).replace("-", " ").title(), "webpage_url": page_url}
+                  "uploader": m.group(1).replace("-", " ").title(), "webpage_url": page_url,
+                  "splice": splice}
 
 
 # ---------------------------------------------------------------- Spotify ---
@@ -903,7 +1218,6 @@ class HelperError(RuntimeError):
 # ---------------------------------------------------------------- TikTok ----
 # TikTok sends many connections to its login page even for public videos. When the
 # user opts in, yt-dlp reads the TikTok session from a browser they're signed in with.
-_TIKTOK = re.compile(r"^https?://(?:[\w-]+\.)*tiktok\.com(?:[/?#]|$)", re.I)
 _TIKTOK_PLAYER = re.compile(r"^https?://(?:www\.)?tiktok\.com/player/v1/(\d+)", re.I)
 
 
@@ -929,15 +1243,92 @@ def _blocked(url):
     return None
 
 
+_WORK_PREFIX = "beatgrab_"
+_WORK_STALE_SECONDS = 3600
+
+
+def _sweep_work_dirs(root=None, stale=_WORK_STALE_SECONDS):
+    """Remove work folders left by a helper that was killed. One still in use has files being written."""
+    root = root or tempfile.gettempdir()
+    try:
+        names = os.listdir(root)
+    except OSError:
+        return
+    for name in names:
+        path = os.path.join(root, name)
+        if not name.startswith(_WORK_PREFIX) or os.path.islink(path) or not os.path.isdir(path):
+            continue
+        try:
+            newest = max([os.path.getmtime(path)]
+                         + [os.path.getmtime(os.path.join(d, f)) for d, _, files in os.walk(path) for f in files])
+        except OSError:   # changing right now
+            continue
+        if time.time() - newest > stale:
+            shutil.rmtree(path, ignore_errors=True)
+
+
+@contextlib.contextmanager
+def work_dir():
+    """A temporary folder that goes away on success and on failure. The plugin hears its
+    path too: when it cancels, this process is killed and can't clean up after itself."""
+    _sweep_work_dirs()
+    tmp = tempfile.mkdtemp(prefix=_WORK_PREFIX)
+    emit("workdir", path=tmp)
+    try:
+        yield tmp
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+@contextlib.contextmanager
+def resumable_dir(key):
+    """A work folder that outlives a closed FL Studio or a dropped connection: the same link finds
+    its half-finished file there. It goes away once the download is done (or a week later)."""
+    root = os.path.join(APP_DIR, "partial")
+    path = os.path.join(root, _WORK_PREFIX + hashlib.sha1(key.encode()).hexdigest()[:16])
+    os.makedirs(path, exist_ok=True)
+    _sweep_work_dirs(root, 7 * 24 * 3600)
+    os.makedirs(path, exist_ok=True)
+    lock = open(os.path.join(path, "lock"), "w")
+    try:
+        if IS_WIN:
+            import msvcrt
+            msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:   # the same link is downloading in another host
+        lock.close()
+        with work_dir() as tmp:
+            yield tmp
+        return
+    emit("workdir", path=path)
+    try:
+        yield path
+    except BaseException:
+        lock.close()
+        raise
+    lock.close()
+    shutil.rmtree(path, ignore_errors=True)
+
+
+# What the user can choose in the settings: extension and ffmpeg options.
+FORMATS = {
+    "wav": ("wav", ["-c:a", "pcm_s16le"]),
+    "wav24": ("wav", ["-c:a", "pcm_s24le"]),
+    "aiff": ("aiff", ["-c:a", "pcm_s24be"]),
+    "flac": ("flac", ["-c:a", "flac", "-sample_fmt", "s32", "-bits_per_raw_sample", "24"]),
+    "mp3": ("mp3", ["-c:a", "libmp3lame", "-b:a", "320k"]),
+}
+
+
 def _convert_audio(src, tmp, fmt, ffmpeg):
-    """Convert a local audio file to fmt (wav/mp3) with ffmpeg."""
-    dest = os.path.join(tmp, "converted." + fmt)
-    cmd = [ffmpeg, "-hide_banner", "-loglevel", "error", "-y", "-i", src, "-vn"]
-    if fmt == "mp3":
-        cmd += ["-acodec", "libmp3lame", "-b:a", "320k"]
-    else:
-        cmd += ["-acodec", "pcm_s16le"]
-    cmd.append(dest)
+    """Convert a local audio file to one of FORMATS with ffmpeg."""
+    ext, codec = FORMATS[fmt]
+    dest = os.path.join(tmp, "converted." + ext)
+    if ext == "mp3" and src.lower().endswith(".mp3"):
+        codec = ["-c:a", "copy"]   # encoding it again would only lose quality
+    cmd = [ffmpeg, "-hide_banner", "-loglevel", "error", "-y", "-i", src, "-vn", "-map_metadata", "-1", *codec, dest]
     proc = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False, **NO_WINDOW)
     if proc.returncode != 0 or not os.path.exists(dest) or os.path.getsize(dest) == 0:
         detail = proc.stderr.decode(errors="ignore").strip()
@@ -947,14 +1338,47 @@ def _convert_audio(src, tmp, fmt, ffmpeg):
     return dest
 
 
-def cmd_download(url, out_dir, fmt, tiktok_browser=None):
+def cmd_download(url, out_dir, fmt):
+    with resumable_dir(url + "|" + fmt) as tmp:
+        try:
+            _download(url, out_dir, fmt, None, tmp)
+        except HelperError as e:
+            # The session is only read when the site asks for it, and only for sites switched on.
+            site, browser = _login_site(url), _login_browser(url)
+            if not (browser and e.code == f"{site}_login"):
+                raise
+            _download(url, out_dir, fmt, browser, tmp)
+
+
+def _login_site(url):
+    host = (urllib.parse.urlsplit(url).hostname or "").lower()
+    for site, names in {"tiktok": ("tiktok.com",), "instagram": ("instagram.com",), "youtube": ("youtube.com", "youtu.be")}.items():
+        if any(host == n or host.endswith("." + n) for n in names):
+            return site
+    return None
+
+
+def _login_browser(url):
+    """The browser to read the session from, when the user allowed it for this site."""
+    s = app_settings()
+    browser = s.get("tiktokBrowser") or ""
+    sites = s.get("loginSites", ["tiktok"])
+    return browser if browser in ("chrome", "firefox", "brave", "edge") and _login_site(url) in sites else None
+
+
+SITE_NAMES = {"tiktok": "TikTok", "instagram": "Instagram", "youtube": "YouTube"}
+_ASKS_LOGIN = re.compile(r"requiring login|log ?in (?:for access|required|page)|login.required|cookies|sign in to confirm|empty media response|"
+                         r"rate-limit reached|account credentials", re.I)
+
+
+def _download(url, out_dir, fmt, browser, tmp):
     import yt_dlp
     from yt_dlp.cookies import CookieLoadError
 
     player = _TIKTOK_PLAYER.match(url)
     if player:  # the embeddable player: same video, but yt-dlp only knows its normal address
         url = f"https://www.tiktok.com/@/video/{player.group(1)}"
-    tiktok = bool(_TIKTOK.match(url))
+    site = _login_site(url)
 
     blocked = _blocked(url)
     if blocked:
@@ -964,6 +1388,7 @@ def cmd_download(url, out_dir, fmt, tiktok_browser=None):
     # right away (the URL expires), then run the usual conversion/analysis.
     splice_preview = is_splice_url(url) and _splice_host(url) and not _SPLICE_PACK.match(url)
     overrides = None
+    details = {}
     if not splice_preview:
         url, overrides = _resolve_splice(url)
 
@@ -971,7 +1396,6 @@ def cmd_download(url, out_dir, fmt, tiktok_browser=None):
     if not ffmpeg:
         raise RuntimeError("ffmpeg non trovato. Esegui di nuovo l'installazione (install.sh / install.ps1).")
     os.makedirs(out_dir, exist_ok=True)
-    tmp = tempfile.mkdtemp(prefix="beatgrab_")
 
     if splice_preview:
         stage("downloading", "Download anteprima Splice…")
@@ -983,6 +1407,8 @@ def cmd_download(url, out_dir, fmt, tiktok_browser=None):
         description = meta["description"]
         uploader = meta["uploader"]
         webpage_url = meta["webpage_url"]
+        splice = {k: meta[k] for k in ("pack", "packUrl", "category", "genres", "tags") if meta.get(k)}
+        details = {"splice": splice} if splice else {}
         info = {
             "id": None, "title": title, "uploader": uploader, "channel": uploader,
             "description": description, "thumbnail": meta["thumbnail"],
@@ -1023,24 +1449,20 @@ def cmd_download(url, out_dir, fmt, tiktok_browser=None):
             elif d.get("status") == "finished":
                 stage("converting", "Conversione in " + fmt.upper() + "…")
 
-        pp = {"key": "FFmpegExtractAudio", "preferredcodec": fmt}
-        if fmt == "mp3":
-            pp["preferredquality"] = "320"
         opts = {
             "format": "bestaudio/best",
-            "outtmpl": os.path.join(tmp, "%(id)s.%(ext)s"),
+            "outtmpl": os.path.join(tmp, "%(id)s.%(format_id)s.%(ext)s"),   # resuming needs the same format
             "noplaylist": True,
             "quiet": True,
             "no_warnings": False,
             "noprogress": True,
             "logger": _Log(),
             "progress_hooks": [hook],
-            "postprocessors": [pp],
             "ffmpeg_location": ffmpeg,
             "retries": 3,
         }
-        if tiktok and tiktok_browser:
-            opts["cookiesfrombrowser"] = (tiktok_browser,)
+        if browser:
+            opts["cookiesfrombrowser"] = (browser,)
 
         stage("metadata", "Lettura informazioni dal link…")
         spotify = _spotify_meta(url) if is_spotify_url(url) else None
@@ -1058,7 +1480,9 @@ def cmd_download(url, out_dir, fmt, tiktok_browser=None):
                         raise RuntimeError("Playlist vuota.")
                     info = entries[0]
                 if overrides:
-                    info.update({k: v for k, v in overrides.items() if v})
+                    info.update({k: v for k, v in overrides.items() if v and k != "splice"})
+                    if overrides.get("splice"):
+                        details = {"splice": overrides["splice"]}
                 if spotify:
                     info.update({
                         "title": spotify["title"],
@@ -1089,42 +1513,40 @@ def cmd_download(url, out_dir, fmt, tiktok_browser=None):
                         emit("db_info", **db)
 
                 stage("downloading", "Download audio…")
-                ydl.process_ie_result(info, download=True)
+                got = ydl.process_ie_result(info, download=True)
         except CookieLoadError:
-            raise HelperError("Non riesco a leggere il login TikTok dal browser scelto. Provane un altro nelle impostazioni.",
-                              "tiktok_login")
+            raise HelperError(f"Non riesco a leggere il login {SITE_NAMES[site]} dal browser scelto. Provane un altro nelle impostazioni.",
+                              f"{site}_login")
         except yt_dlp.utils.DownloadError as e:
             msg = str(e).replace("ERROR: ", "")
-            if tiktok and re.search(r"requiring login|log in for access|cookies", msg, re.I):
-                if tiktok_browser:
-                    raise HelperError("TikTok chiede ancora il login: entra in TikTok dal browser scelto, poi riprova.",
-                                      "tiktok_login")
-                raise HelperError("TikTok da questa connessione mostra i video solo a chi ha fatto il login.", "tiktok_login")
+            if site and _ASKS_LOGIN.search(msg):
+                name = SITE_NAMES[site]
+                raise HelperError(f"{name} chiede ancora il login: entra in {name} dal browser scelto, poi riprova." if browser
+                                  else f"{name} mostra questo contenuto solo a chi ha fatto il login.", f"{site}_login")
             raise RuntimeError(_friendly_error(msg, fetch_url))
 
-        files = [f for f in os.listdir(tmp) if f.lower().endswith("." + fmt)]
-        if not files:
+        raw = ((got or {}).get("requested_downloads") or [{}])[0].get("filepath")
+        if not raw or not os.path.isfile(raw):
             raise RuntimeError("Download riuscito ma conversione fallita.")
-        src = os.path.join(tmp, files[0])
+        src = _convert_audio(raw, tmp, fmt, ffmpeg)
 
     analysis = analyze_file(src)
 
     dbf = db if db and db.get("found") else {}
     bpm = text.get("bpm") or dbf.get("bpm") or analysis["bpm"]
     key_obj = text.get("key") or dbf.get("key") or analysis["key"]
-    key = key_obj["key"]
-    bpm_s = (str(int(bpm)) if float(bpm).is_integer() else str(bpm))
-    name = f"{clean_title(title)} - {bpm_s} BPM {key}.{fmt}"
-    dest = unique_path(os.path.join(out_dir, name))
+    details.update(structure(src, bpm))
+    entry = dict(title=title, uploader=info.get("uploader") or info.get("channel"),
+                 url=info.get("webpage_url") or url, thumbnail=info.get("thumbnail"),
+                 description=description, format=fmt,
+                 text=text, analysis=analysis, db=db,
+                 bpm=bpm, key=key_obj, **details)
+    write_file_data(src, entry, app_settings(), ffmpeg)
+    entry["print"] = sound_print(src)
+    entry["dupOf"] = find_twin(entry["print"], app_library())
+    dest = unique_path(os.path.join(out_dir, file_name(entry, app_settings()) + os.path.splitext(src)[1]))
     shutil.move(src, dest)
-    shutil.rmtree(tmp, ignore_errors=True)
-
-    emit("result",
-         file=dest, title=title, uploader=info.get("uploader") or info.get("channel"),
-         url=info.get("webpage_url") or url, thumbnail=info.get("thumbnail"),
-         description=description, format=fmt,
-         text=text, analysis=analysis, db=db,
-         bpm=bpm, key=key_obj)
+    emit("result", file=dest, **entry)
 
 
 def _friendly_error(msg, url=""):
@@ -1165,11 +1587,412 @@ def cmd_analyze(path):
     analysis = analyze_file(path)
     dbf = db if db and db.get("found") else {}
     title = re.sub(r"\s*-\s*\d{2,3}(?:\.\d)?\s*BPM\b.*$", "", stem, flags=re.I).strip() or stem
+    bpm = text.get("bpm") or dbf.get("bpm") or analysis["bpm"]
     emit("result", file=path, title=title, uploader=None, url=None, thumbnail=None, description="",
          format=os.path.splitext(path)[1].lstrip(".").lower(), local=True,
          text={k: v for k, v in text.items() if v is not None}, analysis=analysis, db=db,
-         bpm=text.get("bpm") or dbf.get("bpm") or analysis["bpm"],
-         key=text.get("key") or dbf.get("key") or analysis["key"])
+         bpm=bpm, key=text.get("key") or dbf.get("key") or analysis["key"], **structure(path, bpm),
+         print=(mark := sound_print(path)), dupOf=find_twin(mark, app_library(), path))
+
+
+# ------------------------------------------- names, tags, twins, moved files ----
+def _app_json(name, empty):
+    try:
+        with open(os.path.join(APP_DIR, name), encoding="utf-8") as f:
+            data = json.load(f)
+        return data if isinstance(data, type(empty)) else empty
+    except (OSError, ValueError):
+        return empty
+
+
+def app_settings():
+    return _app_json("settings.json", {})
+
+
+def app_library():
+    return [e for e in _app_json("history.json", []) if isinstance(e, dict)]
+
+
+def file_name(entry, settings):
+    """The name of a new file, without extension, from the parts chosen in the settings."""
+    parts = settings.get("nameParts") or ["title", "bpm", "key"]
+    key = entry.get("key") or {}
+    title = clean_title(entry.get("title") or "beat", entry.get("uploader") if "producer" in parts else None)
+    who = clean_title(entry["uploader"]) if "producer" in parts and entry.get("uploader") else ""
+    values = [f"{float(entry['bpm']):g} BPM" if "bpm" in parts and entry.get("bpm") else "",
+              key.get("key") or "" if "key" in parts else "", key.get("camelot") or "" if "camelot" in parts else ""]
+    return " - ".join(p for p in (title, who, " ".join(v for v in values if v)) if p)
+
+
+LICENSE_LINE = re.compile(r"non[\s-]?profit|non[\s-]?commercial|for profit|free for|purchase|lease|licen[sc]e|licenza|buy|acquist|credit|uso commerciale", re.I)
+
+
+def write_file_data(path, entry, settings, ffmpeg=None):
+    """Title, producer, BPM, key, link, licence and cover inside the file, plus tempo and loop points
+    for WAV loops. A file that can't take them is still a good file: errors only go to the log."""
+    try:
+        if settings.get("writeTags", True):
+            _write_tags(path, entry, ffmpeg)
+        if settings.get("writeLoops", True) and path.lower().endswith(".wav") and entry.get("kind") == "loop" and entry.get("bpm"):
+            write_loop_chunks(path, float(entry["bpm"]))
+    except Exception as e:  # noqa: BLE001
+        print("tags:", repr(e), file=sys.stderr)
+
+
+def _cover(url, ffmpeg):
+    if not ffmpeg or not re.match(r"https?://", url or ""):
+        return None
+    try:
+        with _http(url) as r:
+            data = r.read(8 << 20)
+        out = subprocess.run([ffmpeg, "-v", "error", "-i", "pipe:0", "-frames:v", "1", "-vf", "scale='min(600,iw)':-2",
+                              "-f", "mjpeg", "-q:v", "3", "pipe:1"], input=data, stdout=subprocess.PIPE,
+                             stderr=subprocess.PIPE, check=False, timeout=30, **NO_WINDOW).stdout
+        return out if out[:2] == b"\xff\xd8" else None
+    except Exception as e:  # noqa: BLE001
+        print("cover:", repr(e), file=sys.stderr)
+        return None
+
+
+def _write_tags(path, entry, ffmpeg):
+    import mutagen
+    from mutagen import id3
+    from mutagen.flac import FLAC, Picture
+
+    audio = mutagen.File(path)
+    if audio is None:
+        return
+    if audio.tags is None:
+        audio.add_tags()
+    key = entry.get("key") or {}
+    bpm = f"{float(entry['bpm']):g}" if entry.get("bpm") else ""
+    licence = "\n".join([ln.strip() for ln in (entry.get("description") or "").splitlines() if LICENSE_LINE.search(ln)][:3])
+    title, who, url = clean_title(entry.get("title") or ""), entry.get("uploader") or "", entry.get("url") or ""
+    cover = _cover(entry.get("thumbnail"), ffmpeg) if ffmpeg else None
+    if isinstance(audio, FLAC):
+        for name, value in {"TITLE": title, "ARTIST": who, "BPM": bpm, "INITIALKEY": key.get("key") or "", "WEBSITE": url, "LICENSE": licence}.items():
+            if value:
+                audio[name] = value
+            elif name in audio:
+                del audio[name]
+        if cover:
+            pic = Picture()
+            pic.type, pic.mime, pic.data = 3, "image/jpeg", cover
+            audio.clear_pictures()
+            audio.add_picture(pic)
+    elif isinstance(audio.tags, id3.ID3):
+        t = audio.tags
+        for frame, value in ((id3.TIT2, title), (id3.TPE1, who), (id3.TBPM, bpm.split(".")[0]), (id3.TKEY, (key.get("key") or "")[:3])):
+            t.delall(frame.__name__)
+            if value:
+                t.add(frame(encoding=1, text=value))
+        t.delall("WOAS")
+        t.delall("TXXX:LICENSE")
+        if url:
+            t.add(id3.WOAS(url=url))
+        if licence:
+            t.add(id3.TXXX(encoding=1, desc="LICENSE", text=licence))
+        if cover:
+            t.delall("APIC")
+            t.add(id3.APIC(encoding=0, mime="image/jpeg", type=3, desc="Cover", data=cover))
+    else:
+        return   # another kind of tag: a file of the user's, left alone
+    audio.save()
+
+
+def write_loop_chunks(path, bpm):
+    """ACID tempo and one loop over the whole file, the way samplers expect them."""
+    import struct
+    with open(path, "r+b") as f:
+        if f.read(4) != b"RIFF":
+            return
+        f.seek(8)
+        if f.read(4) != b"WAVE":
+            return
+        found, rate, block, frames, at = {}, 0, 0, 0, 12
+        end = os.path.getsize(path)
+        while at + 8 <= end:
+            f.seek(at)
+            name, size = struct.unpack("<4sI", f.read(8))
+            found[name] = (at, size)
+            if name == b"fmt ":
+                _, _, rate, _, block = struct.unpack("<HHIIH", f.read(14))
+            if name == b"data" and block:
+                frames = size // block
+            at += 8 + size + (size & 1)
+        if not rate or not frames:
+            return
+        beats = max(1, round(frames / rate * bpm / 60))
+        chunks = {b"acid": struct.pack("<IHHfIHHf", 4, 60, 0x8000, 0.0, beats, 4, 4, bpm),
+                  b"smpl": struct.pack("<9I6I", 0, 0, round(1e9 / rate), 60, 0, 0, 0, 1, 0, 0, 0, 0, frames - 1, 0, 0)}
+        for name, body in chunks.items():
+            if name in found and found[name][1] == len(body):
+                f.seek(found[name][0] + 8)
+                f.write(body)
+            elif name not in found:
+                f.seek(0, 2)
+                if f.tell() & 1:
+                    f.write(b"\0")
+                f.write(struct.pack("<4sI", name, len(body)) + body)
+        f.seek(0, 2)
+        size = f.tell() - 8
+        f.seek(4)
+        f.write(struct.pack("<I", size))
+
+
+def cmd_retag(entry_id):
+    """After a correction: the file's name and tags follow. The plugin skips files already used in a project."""
+    entry = next((e for e in app_library() if e.get("id") == entry_id), None)
+    if not entry or not os.path.isfile(entry.get("file") or ""):
+        raise RuntimeError("File non trovato: è stato spostato o eliminato?")
+    settings, path = app_settings(), entry["file"]
+    write_file_data(path, entry, settings)   # the cover is already there
+    if settings.get("renameFiles", True):
+        folder, ext = os.path.dirname(path), os.path.splitext(path)[1]
+        want = os.path.join(folder, file_name(entry, settings) + ext)
+        if os.path.normcase(want) != os.path.normcase(path):
+            want = unique_path(want)
+            os.rename(path, want)
+            path = want
+    emit("retagged", id=entry_id, file=path)
+
+
+_PRINT_SR, _PRINT_FPS, _PRINT_SECONDS = 11025, 8, 90
+
+
+def sound_print(path):
+    """A short description of how the first 90 seconds sound: 16 bits, 8 times a second. It survives
+    another format, another volume and a different start, so the same beat is found under another name."""
+    import numpy as np
+    try:
+        ffmpeg = find_ffmpeg()
+        proc = subprocess.run([ffmpeg, "-v", "error", "-t", str(_PRINT_SECONDS), "-i", path, "-vn", "-ac", "1", "-ar", str(_PRINT_SR), "-f", "f32le", "-"],
+                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False, **NO_WINDOW)
+        y = np.frombuffer(proc.stdout, np.float32)
+        size, hop = 8192, _PRINT_SR / _PRINT_FPS
+        count = int((y.size - size) / hop)
+        if count < 2 * _PRINT_FPS:
+            return None
+        freqs = np.fft.rfftfreq(size, 1 / _PRINT_SR)
+        edges = np.searchsorted(freqs, np.geomspace(120, 4000, 18))
+        window = np.hanning(size)
+        bands = np.empty((count, 17))
+        for i in range(count):
+            at = int(i * hop)
+            power = np.abs(np.fft.rfft(y[at: at + size] * window)) ** 2
+            bands[i] = np.add.reduceat(power, edges[:-1])[:17]
+        loud = np.log(bands + bands.mean() * 1e-4 + 1e-12)
+        d = np.diff(loud, axis=1)
+        bits = (d[1:] - d[:-1]) > 0
+        return np.packbits(bits, axis=1).tobytes().hex()
+    except Exception as e:  # noqa: BLE001  (a missing print only means twins aren't noticed)
+        print("print:", repr(e), file=sys.stderr)
+        return None
+
+
+def _print_bits(mark):
+    import numpy as np
+    return np.unpackbits(np.frombuffer(bytes.fromhex(mark), np.uint8)).reshape(-1, 16).astype(np.int8)
+
+
+def print_distance(a, b, slack=12):
+    """Share of different bits at the best alignment, within some seconds. The same sound: under 0.2; two beats: about 0.5."""
+    best = 1.0
+    for shift in range(-slack * _PRINT_FPS, slack * _PRINT_FPS + 1):
+        x, y = (a[shift:], b) if shift >= 0 else (a, b[-shift:])
+        n = min(len(x), len(y))
+        if n >= max(2 * _PRINT_FPS - 1, .6 * min(len(a), len(b))):
+            best = min(best, float((x[:n] != y[:n]).mean()))
+    return best
+
+
+SAME_SOUND = .27
+
+
+def find_twin(mark, library, path=None):
+    """The library's beat with the same sound, if there is one."""
+    if not mark:
+        return None
+    mine = _print_bits(mark)
+    best = (SAME_SOUND, None)
+    for e in library:
+        if e.get("print") and e.get("file") != path and os.path.isfile(e.get("file") or ""):
+            other = _print_bits(e["print"])
+            if not .5 < len(other) / len(mine) < 2:
+                continue
+            best = min(best, (print_distance(mine, other), e["id"]), key=lambda v: v[0])
+    return best[1]
+
+
+def cmd_prints():
+    """Beats added by an older version have no print yet."""
+    for e in app_library():
+        if "print" not in e and os.path.isfile(e.get("file") or ""):
+            emit("print", id=e["id"], value=sound_print(e["file"]))
+
+
+AUDIO_EXT = (".wav", ".mp3", ".aif", ".aiff", ".flac", ".m4a", ".ogg")
+
+
+def cmd_relink(folder):
+    """Finds the library's missing files in another folder: by name, then by sound."""
+    library = app_library()
+    lost = [e for e in library if not os.path.isfile(e.get("file") or "")]
+    kept = {e.get("file") for e in library if e not in lost}
+    files = [os.path.join(d, f) for d, _, names in os.walk(folder) for f in names
+             if f.lower().endswith(AUDIO_EXT) and not f.startswith(".")]
+    own = {"Adattati", "Tagli", "Stem"}   # BeatGrab's own copies
+    files = [f for f in files if not own & set(os.path.relpath(f, folder).split(os.sep)[:-1])]
+    by_name = {}
+    for f in files:
+        by_name.setdefault(os.path.basename(f).lower(), []).append(f)
+    found, rest = 0, []
+    for e in lost:
+        # the library may come from another system: both kinds of slash
+        same = by_name.get(re.split(r"[\\/]", e.get("file") or "")[-1].lower(), [])
+        if len(same) == 1:
+            found += 1
+            emit("relinked", id=e["id"], file=same[0])
+            files.remove(same[0]) if same[0] in files else None
+        elif e.get("print"):
+            rest.append(e)
+    fresh = [f for f in files if f not in kept] if rest else []
+    for i, f in enumerate(fresh):
+        emit("progress", pct=int(100 * i / len(fresh)))
+        mark = sound_print(f)
+        if not mark or not rest:
+            continue
+        bits = _print_bits(mark)
+        d, e = min(((print_distance(bits, _print_bits(x["print"])), x) for x in rest), key=lambda v: v[0])
+        if d < SAME_SOUND:
+            rest.remove(e)
+            found += 1
+            emit("relinked", id=e["id"], file=f)
+    emit("relink_done", found=found, missing=len(lost) - found)
+
+
+# --------------------------------------------------------------- stems ----
+# Demucs needs PyTorch: hundreds of MB. It lives in its own environment, installed only on request
+# and removed by deleting the folder, so it can never break the download engine.
+STEMS_DIR = os.path.join(APP_DIR, "stems-venv")
+STEMS = {"vocals": "Voce", "drums": "Batteria", "bass": "Basso", "other": "Melodia"}
+
+
+def _stems_python():
+    return os.path.join(STEMS_DIR, *(("Scripts", "python.exe") if IS_WIN else ("bin", "python")))
+
+
+def cmd_stems_install():
+    ready = os.path.join(STEMS_DIR, "ready")
+    with contextlib.suppress(OSError):
+        os.remove(ready)
+    if shutil.disk_usage(APP_DIR).free < 3 << 30:
+        raise RuntimeError("Per gli stem servono 3 GB liberi sul disco: fai spazio e riprova.")
+    stage("stems", "Preparo il motore per gli stem…")
+    run = lambda *cmd: subprocess.run(cmd, stdout=sys.stderr, stderr=sys.stderr, check=False, **NO_WINDOW).returncode  # noqa: E731
+    if run(sys.executable, "-m", "venv", "--clear", STEMS_DIR):
+        raise RuntimeError("Non sono riuscito a preparare il motore per gli stem: riprova.")
+    stage("stems", "Scarico il motore per gli stem…")
+    if run(_stems_python(), "-m", "pip", "install", "-q", "demucs", "soundfile", "numpy"):
+        raise RuntimeError("Non sono riuscito a scaricare il motore per gli stem: controlla la connessione e riprova.")
+    stage("stems", "Scarico il modello…")
+    if run(_stems_python(), "-I", os.path.abspath(__file__), "stems-model"):
+        raise RuntimeError("Non sono riuscito a scaricare il modello per gli stem: controlla la connessione e riprova.")
+    open(ready, "w").close()
+    emit("stems_ready")
+
+
+def _stems_model():
+    """Runs inside the stems environment."""
+    os.environ["HF_HOME"] = os.environ["TORCH_HOME"] = os.path.join(os.path.dirname(os.path.dirname(sys.executable)), "models")
+    os.environ["HF_HUB_DISABLE_TELEMETRY"] = "1"
+    if os.path.exists(os.path.join(os.path.dirname(os.path.dirname(sys.executable)), "ready")):
+        os.environ["HF_HUB_OFFLINE"] = "1"   # everything is on disk
+    from demucs.pretrained import get_model
+    return get_model("htdemucs")
+
+
+def cmd_stems(path, out_dir, ffmpeg):
+    """Voice, drums, bass and the rest as four files, sample for sample as long as the original.
+    Runs inside the stems environment."""
+    import numpy as np
+    import soundfile as sf
+    import torch
+    from demucs.apply import apply_model
+
+    stage("stems", "Preparo la separazione…")
+    model = _stems_model()
+    rate = model.samplerate
+    ffmpeg = ffmpeg or find_ffmpeg()
+    proc = subprocess.run([ffmpeg, "-v", "error", "-i", path, "-vn", "-ac", "2", "-ar", str(rate), "-f", "f32le", "-"],
+                          stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False, **NO_WINDOW)
+    if proc.returncode:
+        raise RuntimeError("Impossibile decodificare l'audio: " + proc.stderr.decode(errors="ignore")[-300:])
+    mix = torch.from_numpy(np.frombuffer(proc.stdout, np.float32).reshape(-1, 2).T.copy())
+    mean, std = mix.mean(), mix.std() + 1e-8
+    device = "cuda" if torch.cuda.is_available() else "mps" if torch.backends.mps.is_available() else "cpu"
+    last = [-1]
+    total = max(1, mix.shape[1])
+
+    def heard(d):
+        if d.get("state") == "end":
+            pct = min(99, int(100 * (d.get("segment_offset", 0) + 1) / total))
+            if pct > last[0]:
+                last[0] = pct
+                emit("progress", pct=pct)
+
+    stage("stems", "Separo voce, batteria, basso e melodia…")
+
+    def separate(where):
+        last[0] = -1
+        with torch.no_grad():
+            return apply_model(model, ((mix - mean) / std)[None], device=where, shifts=0, split=True, overlap=.25, callback=heard)[0]
+    try:
+        out = separate(device)
+    except (RuntimeError, NotImplementedError) as e:   # not every graphics card can do it
+        if device == "cpu":
+            raise
+        print("stems on", device, repr(e), file=sys.stderr)
+        out = separate("cpu")
+    out = (out * std + mean).cpu().numpy()
+
+    base = os.path.splitext(os.path.basename(path))[0]
+    folder = unique_path(os.path.join(out_dir, base))
+    os.makedirs(folder)
+    files, peaks = {}, {}
+    for name, audio in zip(model.sources, out):
+        files[name] = os.path.join(folder, f"{base} - {STEMS[name]}.wav")
+        sf.write(files[name], np.clip(audio.T, -1, 1), rate, subtype="PCM_24")
+        level = np.abs(audio).max(axis=0)
+        peaks[name] = [round(float(p.max()), 3) if p.size else 0 for p in np.array_split(level, 240)]
+    emit("stems", files=files, peaks=peaks)
+
+
+# ------------------------------------------------------------ playlists ----
+def cmd_expand(url):
+    """The tracks of a playlist, to choose from. Nothing is downloaded."""
+    import yt_dlp
+
+    blocked = _blocked(url)
+    if blocked:
+        raise RuntimeError(blocked)
+    opts = {"extract_flat": "in_playlist", "quiet": True, "logger": _Log(), "playlistend": 200, "skip_download": True}
+    try:
+        with yt_dlp.YoutubeDL(opts) as ydl:
+            info = ydl.extract_info(url, download=False)
+    except yt_dlp.utils.DownloadError as e:
+        raise RuntimeError(_friendly_error(str(e).replace("ERROR: ", ""), url))
+    tracks = []
+    for e in info.get("entries") or []:
+        link = e and (e.get("webpage_url") or e.get("url"))
+        if not link or not re.match(r"https?://", link) or e.get("title") in ("[Private video]", "[Deleted video]"):
+            continue
+        name = e.get("title") or re.sub(r"[-_]+", " ", link.rstrip("/").split("/")[-1])   # SoundCloud leaves titles out
+        tracks.append({"url": link, "title": name, "uploader": e.get("uploader") or e.get("channel"),
+                       "duration": e.get("duration")})
+    if not tracks:
+        raise RuntimeError("In questa playlist non ho trovato brani da scaricare.")
+    emit("playlist", title=info.get("title") or "Playlist", tracks=tracks)
 
 
 # ------------------------------------------------- match to the project ----
@@ -1192,8 +2015,7 @@ def cmd_match(path, out_dir, from_bpm, to_bpm, semitones, key):
     bpm = round(to_bpm, 2)
     stage("matching", "Adatto la traccia…")
     os.makedirs(out_dir, exist_ok=True)
-    tmp = tempfile.mkdtemp(prefix="beatgrab_")
-    try:
+    with work_dir() as tmp:
         raw = os.path.join(tmp, "in.wav")
         proc = subprocess.run([ffmpeg, "-v", "error", "-y", "-i", path, "-vn", "-ac", "2", "-c:a", "pcm_f32le", raw],
                               stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False, **NO_WINDOW)
@@ -1215,8 +2037,6 @@ def cmd_match(path, out_dir, from_bpm, to_bpm, semitones, key):
         if os.path.exists(dest):   # it may be open in FL Studio
             dest = unique_path(dest)
         shutil.move(done, dest)
-    finally:
-        shutil.rmtree(tmp, ignore_errors=True)
     emit("matched", file=dest, bpm=bpm, semitones=semitones)
 
 
@@ -1233,7 +2053,9 @@ PACKAGES = ["yt-dlp[default,curl-cffi]", "librosa", "numpy", "soundfile", "image
 
 def cmd_update():
     stage("updating", "Aggiornamento yt-dlp…")
-    proc = subprocess.run([sys.executable, "-m", "pip", "install", "-q", "-U", *PACKAGES],
+    proc = subprocess.run([sys.executable, "-m", "pip", "install", "-q", "-U",
+                           # Intel Macs: never compile these, take the last ready-made build.
+                           "--only-binary", "numba,llvmlite", *PACKAGES],
                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, check=False, **NO_WINDOW)
     if proc.returncode != 0:
         raise RuntimeError("Aggiornamento fallito: " + proc.stdout.decode(errors="ignore")[-300:])
@@ -1244,7 +2066,6 @@ def cmd_update():
 
 # ------------------------------------------------------- plugin updates ----
 REPO = "luigicarmone/beatgrab"
-APP_DIR = os.path.dirname(os.path.abspath(__file__))
 _CHECK_EVERY = 6 * 3600
 
 
@@ -1549,10 +2370,14 @@ def main():
     d = sub.add_parser("download")
     d.add_argument("--url", required=True)
     d.add_argument("--out", required=True)
-    d.add_argument("--format", default="wav", choices=["wav", "mp3"])
-    d.add_argument("--tiktok-browser", choices=["chrome", "firefox", "brave", "edge"])
+    d.add_argument("--format", default="wav", choices=list(FORMATS))
     a = sub.add_parser("analyze")
     a.add_argument("--file", required=True)
+    g = sub.add_parser("grid")
+    g.add_argument("--file", required=True)
+    g.add_argument("--bpm", type=float, required=True)
+    x = sub.add_parser("expand")
+    x.add_argument("--url", required=True)
     m = sub.add_parser("match")
     m.add_argument("--file", required=True)
     m.add_argument("--out", required=True)
@@ -1560,6 +2385,17 @@ def main():
     m.add_argument("--to-bpm", type=float, required=True)
     m.add_argument("--semitones", type=int, default=0)
     m.add_argument("--key", default="")
+    r = sub.add_parser("retag")
+    r.add_argument("--id", required=True)
+    sub.add_parser("prints")
+    rl = sub.add_parser("relink")
+    rl.add_argument("--folder", required=True)
+    sub.add_parser("stems-install")
+    sub.add_parser("stems-model")
+    st = sub.add_parser("stems")
+    st.add_argument("--file", required=True)
+    st.add_argument("--out", required=True)
+    st.add_argument("--ffmpeg", default="")
     sub.add_parser("check")
     sub.add_parser("update")
     ac = sub.add_parser("app-check")
@@ -1578,11 +2414,27 @@ def main():
             pass
     try:
         if args.cmd == "download":
-            cmd_download(args.url, args.out, args.format, args.tiktok_browser)
+            cmd_download(args.url, args.out, args.format)
         elif args.cmd == "analyze":
             cmd_analyze(args.file)
+        elif args.cmd == "grid":
+            cmd_grid(args.file, args.bpm)
+        elif args.cmd == "expand":
+            cmd_expand(args.url)
         elif args.cmd == "match":
             cmd_match(args.file, args.out, args.from_bpm, args.to_bpm, args.semitones, args.key)
+        elif args.cmd == "retag":
+            cmd_retag(args.id)
+        elif args.cmd == "prints":
+            cmd_prints()
+        elif args.cmd == "relink":
+            cmd_relink(args.folder)
+        elif args.cmd == "stems-install":
+            cmd_stems_install()
+        elif args.cmd == "stems-model":
+            _stems_model()
+        elif args.cmd == "stems":
+            cmd_stems(args.file, args.out, args.ffmpeg)
         elif args.cmd == "check":
             cmd_check()
         elif args.cmd == "update":
