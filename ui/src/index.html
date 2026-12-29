@@ -58,10 +58,11 @@ h1, h2, h3, p { margin: 0; }
 input::placeholder { color: var(--grey); opacity: 1; }
 .tools { display: flex; }
 .bar { margin: 0 20px 10px; padding: 6px 6px 6px 16px; min-height: 44px; border-radius: 14px; background: var(--light); display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
-.bar.new { background: linear-gradient(#3447e6, #3447e6) no-repeat left / var(--pct, 0%) 100%, var(--blue); color: #fff; animation: drop .4s var(--ease); }
+.bar.new { background: linear-gradient(#3447e6, #3447e6) no-repeat left / var(--pct, 0%) 100%, var(--blue); color: #fff; }
+#notice.enter .bar { animation: drop .4s var(--ease); }
 .bar.new .btn:hover { background: #ffffff26; }
 .bar.new .btn.white { background: #fff; color: var(--blue); }
-.bar.note { background: var(--ink); color: #fff; padding-left: 8px; animation: drop .4s var(--ease); }
+.bar.note { background: var(--ink); color: #fff; padding-left: 8px; }
 .bar.note img { width: 144px; height: 26px; border-radius: 4px; display: block; margin-right: 6px; }
 .bar.note .grow { padding-left: 4px; }
 .bar.note .grow span { color: #c4cad0; font-weight: 400; margin-left: 6px; }
@@ -127,6 +128,8 @@ canvas.wave { flex: 1; min-width: 0; height: 38px; display: block; cursor: point
 .mrow .n { font-size: 12px; line-height: 1.2; }
 .mrow b { font-size: 16px; }
 body:has(.mrow.half), body:has(.how) { --more: 56px; }
+body:has(.follow) { --more: 48px; }
+body:has(.follow):has(.mrow.half), body:has(.follow):has(.how) { --more: 104px; }
 @container (max-height: 510px) { body:has(.mrow.half) .disc, body:has(.how) .disc { display: none; } }   /* smallest window: the button comes first */
 .mrow.half { grid-template-columns: 58px minmax(0, 1fr); margin: 4px 0; }
 .f { height: 28px; border: 0; border-radius: 8px; background: var(--light); padding: 0 8px; font-weight: 600; outline-offset: 0; width: 100%; user-select: text; -webkit-user-select: text; }
@@ -161,7 +164,8 @@ select.f { appearance: none; -webkit-appearance: none; cursor: pointer; }
 .none { padding: 26px 14px; color: var(--grey); max-width: 46ch; }
 
 #jobs { max-height: 58%; flex: none; }
-.job { display: flex; gap: 14px; align-items: center; padding: 12px 10px 12px 14px; border-radius: 14px; background: var(--light); margin-bottom: 8px; animation: drop .4s var(--ease); }
+.job { display: flex; gap: 14px; align-items: center; padding: 12px 10px 12px 14px; border-radius: 14px; background: var(--light); margin-bottom: 8px; }
+.job.enter { animation: drop .4s var(--ease); }
 .job .burn { width: 46px; height: 46px; flex: none; }
 .job .burn circle { fill: none; stroke: var(--groove); stroke-width: 5; }
 .job .burn .p { stroke: var(--blue); stroke-dasharray: var(--pct, 0) 100; transform: rotate(-90deg); transform-origin: 50% 50%; transition: stroke-dasharray .35s linear; }
@@ -184,7 +188,8 @@ select.f { appearance: none; -webkit-appearance: none; cursor: pointer; }
 .job.error .acts { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 10px; }
 
 /* ------------------------------------------------------------ right pane: info, news */
-.pane { padding: 0 14px 20px; animation: drop .35s var(--ease); }
+.pane { padding: 0 14px 20px; }
+#pane.enter .pane { animation: drop .35s var(--ease); }   /* on arrival only, never while its content changes */
 .phead { display: flex; align-items: center; gap: 6px; min-height: 46px; margin-left: -10px; }
 .pane h2 { font-size: 20px; letter-spacing: -.02em; line-height: 1.2; }
 .pane section { padding: 14px 0; border-top: 1px solid var(--groove); }
@@ -222,6 +227,7 @@ select.f { appearance: none; -webkit-appearance: none; cursor: pointer; }
 .quick button { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; height: 32px; padding: 0 6px; border-radius: 16px; font-size: 13px; font-weight: 600; white-space: nowrap; transition: background .15s, color .15s; }
 .quick button:hover { background: var(--light); }
 .quick button.on { background: var(--light); color: var(--blue); }
+.follow { margin-top: 6px; height: 36px; font-size: 13px; line-height: 18px; color: var(--grey); overflow: hidden; }
 .kind { font: 400 18px/1.4 var(--marker); color: var(--blue); }
 .taglist { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 #quickTags { padding: 0 0 10px 14px; }
@@ -471,11 +477,11 @@ const EN = {
   "Aspetta la fine dei lavori in corso, poi aggiorna.": "Wait for the current work to finish, then update.",
   "Voce, batteria, basso e melodia: scegli cosa tenere e trascini solo quello.": "Vocals, drums, bass and melody: choose what to keep and drag just that.",
   "File in ordine": "Tidy files", "Formati WAV 24, AIFF e FLAC, nomi a scelta, copertina e dati dentro i file.": "WAV 24, AIFF and FLAC, names your way, cover and details inside the files.",
-  "Segui FL": "Follow FL", "Taglia": "Cut", "Preferiti": "Favourites", "Preferito": "Favourite", "Tutti": "All",
+  "Suona con FL": "Play with FL", "Taglia": "Cut", "Preferiti": "Favourites", "Preferito": "Favourite", "Tutti": "All",
   "Aggiungi ai preferiti": "Add to favourites", "Togli dai preferiti": "Remove from favourites",
-  "Parte e si ferma insieme a FL Studio": "Starts and stops together with FL Studio",
-  "Adesso premi play in FL Studio: il beat parte con il progetto.": "Now press play in FL Studio: the beat starts with the project.",
-  "Il beat e il progetto hanno tempi diversi: adatta prima la traccia.": "The beat and the project run at different tempos: fit the track first.",
+  "Premi play in FL Studio e senti il beat insieme al progetto, senza trascinarlo": "Press play in FL Studio and hear the beat with the project, without dragging it in",
+  "Premi play in FL: senti il beat insieme al progetto. Così provi batteria e melodie senza trascinarlo.": "Press play in FL: you hear the beat with the project, so you can try drums and melodies without dragging it in.",
+  "Premi play in FL e senti il beat insieme al progetto: provi batteria e melodie senza trascinarlo.": "Press play in FL and hear the beat with the project: try drums and melodies without dragging it in.",
   "Cerco le battute, un attimo…": "Finding the bars, one moment…", "Preparo il beat, un attimo…": "Getting the beat ready, one moment…",
   "battute": "bars", "battuta": "bar", "Battute": "Bars", "Traccia intera": "Whole track", "tutta": "all", "Ascolta in loop": "Play as a loop", "Ferma il loop": "Stop the loop",
   "Una battuta indietro": "One bar back", "Una battuta avanti": "One bar on", "Primo battere": "First downbeat",
@@ -500,7 +506,6 @@ const EN = {
   "Scorciatoie": "Shortcuts", "Spazio": "Space", "Canc": "Del", "Ascolta o ferma": "Play or stop", "Loop delle battute": "Loop the bars", "Adatta al progetto": "Fit to the project", "Rimuovi": "Remove", "Torna alla libreria": "Back to the library",
   "Sulla griglia": "On the grid", "BeatGrab trova il primo battere: il beat che trascini è già allineato.": "BeatGrab finds the first downbeat: the beat you drag is already lined up.",
   "Solo le battute che vuoi": "Only the bars you want", "Scegli 4, 8 o 16 battute, le ascolti in loop e trascini quelle.": "Pick 4, 8 or 16 bars, hear them loop and drag just those.",
-  "Premi play in FL Studio e il beat suona insieme al progetto.": "Press play in FL Studio and the beat plays with the project.",
   "Preferiti, tag e note": "Favourites, tags and notes", "Per ritrovare i beat giusti e ricordarti cosa ci volevi fare.": "To find the right beats again and remember your plan for them.",
   "Playlist intere": "Whole playlists", "Incolli il link di una playlist e scegli quali brani scaricare.": "Paste a playlist link and choose which tracks to download.",
   "Questo beat è già in libreria.": "This beat is already in your library.", "Mostralo": "Show it", "Scarica di nuovo": "Download again", "troppo corto": "too short",
@@ -697,6 +702,7 @@ const EN = {
   "Beat di esempio": "Sample beat", "Esempio della guida": "Tour example", "Esempio": "Example",
 };
 const EN_PATTERNS = [
+  [/^Il progetto è a (.+) BPM e il beat no: portalo a tempo qui sotto, poi premi play in FL\.$/, (m) => `The project is at ${m[1]} BPM and the beat isn't: fit it below, then press play in FL.`],
   [/^(\w+) vuole il login$/, (m) => `${m[1]} wants you signed in`],
   [/^(\w+) mostra questo contenuto solo a chi ha fatto il login\.$/, (m) => `${m[1]} only shows this to people who are signed in.`],
   [/^(\w+) chiede ancora il login: entra in \w+ dal browser scelto, poi riprova\.$/, (m) => `${m[1]} still asks for a login: sign in to ${m[1]} in the browser you chose, then try again.`],
@@ -858,6 +864,7 @@ function render() {
   renderJobs(); renderBeat(); renderMatch(); renderRows(); renderPane(); renderUpdate(); previewChanged();
   put("#asks", resumedHtml() + twinHtml());
 }
+let shownPane = "";
 function setPane(p) { pane = p; if (p !== "cut") cutView = null; renderPane(); renderBeat(); }
 function renderPane() {
   if (["info", "cut", "stems"].includes(pane) && !selected()) pane = "list";
@@ -865,13 +872,16 @@ function renderPane() {
   $("#listPane").classList.toggle("hidden", pane !== "list");
   $("#pane").classList.toggle("hidden", pane === "list");
   $("#jobs").classList.toggle("hidden", pane !== "list");
+  const at = pane + "|" + (["info", "cut", "stems"].includes(pane) ? S.selectedId : "");
+  $("#pane").classList.toggle("enter", at !== shownPane);
+  shownPane = at;
   $("#openNews").classList.toggle("on", pane === "news"); $("#openSettings").classList.toggle("on", pane === "settings");
   if (pane === "info") put("#pane", infoHtml(selected()));
   else if (pane === "news") put("#pane", newsHtml());
   else if (pane === "cut") renderCut();
   else if (pane === "playlist") put("#pane", playlistHtml());
-  else if (pane === "settings") put("#pane", settingsPane());
-  else if (pane === "stems") put("#pane", stemsHtml(selected()));
+  else if (pane === "settings") { if (put("#pane", settingsPane())) fillUpdateBox(); }
+  else if (pane === "stems") { put("#pane", stemsHtml(selected())); const bar = $("#stemsPct"); if (bar) bar.style.width = Math.max(0, num((S.stems || {}).pct) || 0) + "%"; }
   else put("#pane", "");
 }
 
@@ -879,7 +889,7 @@ function renderPane() {
 const NEWS = [
   ["metro", "Sulla griglia", "BeatGrab trova il primo battere: il beat che trascini è già allineato."],
   ["cut", "Solo le battute che vuoi", "Scegli 4, 8 o 16 battute, le ascolti in loop e trascini quelle."],
-  ["play", "Segui FL", "Premi play in FL Studio e il beat suona insieme al progetto."],
+  ["play", "Suona con FL", "Premi play in FL e senti il beat insieme al progetto: provi batteria e melodie senza trascinarlo."],
   ["layers", "Stem", "Voce, batteria, basso e melodia: scegli cosa tenere e trascini solo quello."],
   ["log", "File in ordine", "Formati WAV 24, AIFF e FLAC, nomi a scelta, copertina e dati dentro i file."],
   ["star", "Preferiti, tag e note", "Per ritrovare i beat giusti e ricordarti cosa ci volevi fare."],
@@ -923,13 +933,18 @@ function renderUpdate() {
   else if (u.restart) html = `<b class="grow">${esc(`La versione ${u.version} è installata: riavvia FL Studio per usarla.`)}</b>`;
   else if (u.available && (u.error || !quiet)) html = `<b class="grow">${esc(u.error || `È uscita la versione ${u.version} di BeatGrab.`)}</b>${b("news", "Cosa cambia")}${b("appupdate", u.error ? "Riprova" : "Aggiorna ora", "white")}${b("noticeoff", "Più tardi")}`;
   else if (u.justUpdated) html = `<b class="grow">${esc(`BeatGrab è aggiornato alla versione ${u.current}.`)}</b>${b("news", "Cosa cambia", "white")}${b("noticeoff", "Chiudi")}`;
+  $("#notice").classList.toggle("enter", !$("#notice .bar"));
   put("#notice", html ? `<div class="bar new">${html}</div>` : noticeBar());
   if (html) $("#notice .bar").style.setProperty("--pct", (u.installing ? Math.max(0, Number(u.pct) || 0) : 0) + "%");
+  fillUpdateBox();
+}
+function fillUpdateBox() {
   document.querySelectorAll(".updateBox").forEach((el) => { const h = updateBoxHtml(); if (el.dataset.raw !== h) { el.dataset.raw = h; el.innerHTML = h; } });
+  document.querySelectorAll(".updatePct").forEach((el) => { el.style.width = Math.max(0, Number((S.update || {}).pct) || 0) + "%"; });
 }
 function updateBoxHtml() {
   const u = S.update || {}, err = u.error ? `<p>${esc(u.error)}</p>` : "";
-  if (u.installing) return `<div>${esc(u.label || "Aggiornamento…")}</div><div class="meter"><i style="width:${Math.max(0, Number(u.pct) || 0)}%"></i></div>`;
+  if (u.installing) return `<div>${esc(u.label || "Aggiornamento…")}</div><div class="meter"><i class="updatePct"></i></div>`;
   if (u.restart) return `<div>Aggiornamento installato. Riavvia FL Studio per usarlo.</div>`;
   if (u.available) return `<button class="btn blue" data-act="appupdate">${ic("sync")}<span>${esc("Aggiorna a " + u.version)}</span></button>${err}
     <p class="muted" style="margin-top:8px">${isWin() ? "Si installa da qui: Windows ti chiede il permesso una volta, poi basta riavviare FL Studio." : "Si installa da qui: poi basta riavviare FL Studio. Libreria e impostazioni restano come sono."}</p>`;
@@ -987,7 +1002,9 @@ function renderJobs() {
   const shape = down.map(jobShape).join("\n") + "#" + (scan.length ? scan.length + cur.id : "") + LANG;
   if (drawn.get("#jobs") !== shape) {
     drawn.set("#jobs", shape);
+    const before = new Set([...document.querySelectorAll("#jobs [data-job]")].map((el) => el.dataset.job));
     $("#jobs").innerHTML = down.map(jobHtml).join("") + (scan.length ? `<div class="job indef">${BURN}<div class="grow"><h3>${esc(cur.title)}</h3><div class="steps"><span>${esc(`Analisi della cartella: ${scan.length} file`)}</span></div></div></div>` : "");
+    document.querySelectorAll("#jobs [data-job]").forEach((el) => el.classList.toggle("enter", !before.has(el.dataset.job)));
   }
   down.forEach(patchJob);
 }
@@ -1035,7 +1052,10 @@ function renderBeat() {
       <button class="icon" data-pane="info" title="Dati, correzioni e altro" aria-label="Dati, correzioni e altro">${ic("more")}</button></div>
     <div class="vals" id="stats">${isShot(e) ? `<span class="v kind">one-shot</span>` : ""}${v(fmtBpm(e.bpm))}${v(k.key)}${v(k.camelot)}<span class="grow"></span>${bad ? `<button class="btn small plain warn" data-pane="info">${ic("edit", "s")}<span>Da controllare</span></button>` : ""}</div>
     <div class="player"><button class="play" id="play" aria-label="Ascolta">${ic("play")}</button><canvas class="wave" id="wave"></canvas><div class="time" id="time"></div></div>
-    ${isShot(e) || !num(e.bpm) ? "" : `<div class="quick"><button data-act="sync" class="${S.sync && S.sync !== "off" ? "on" : ""}" aria-pressed="${!!(S.sync && S.sync !== "off")}" title="Parte e si ferma insieme a FL Studio">${ic("metro", "s")}<span>Segui FL</span></button><button data-pane="cut" class="${pane === "cut" ? "on" : ""}">${ic("cut", "s")}<span>Taglia</span></button><button data-pane="stems" class="${pane === "stems" ? "on" : ""}">${ic("layers", "s")}<span>Stem</span></button></div>`}`);
+    <div id="quick"></div>`);
+  if (fresh) drawn.delete("#quick");
+  const on = !!S.sync && S.sync !== "off", q = (act, i, label, active, tip = "") => `<button ${act} class="${active ? "on" : ""}" ${tip}>${ic(i, "s")}<span>${label}</span></button>`;
+  put("#quick", isShot(e) || !num(e.bpm) ? "" : `<div class="quick">${q('data-act="sync"', "metro", "Suona con FL", on, `aria-pressed="${on}" title="Premi play in FL Studio e senti il beat insieme al progetto, senza trascinarlo"`)}${q('data-pane="cut"', "cut", "Taglia", pane === "cut")}${q('data-pane="stems"', "layers", "Stem", pane === "stems")}</div>${on && !e.demo ? `<p class="follow">${esc(followText(e))}</p>` : ""}`);
   if (!fresh) return;
   fitInk();
   if (e.id !== shownId) {
@@ -1623,7 +1643,7 @@ function settingsPane() {
     stem: () => `${opt("Motore per gli stem", st.installing ? esc(st.label || "Preparo il motore per gli stem…") : st.installed ? "Installato." : "Si scarica a parte, solo se lo vuoi. Occupa circa 1 GB.", st.installed ? act("stemsinstall", "sync", "Reinstalla", st.running || st.installing) : act("stemsinstall", "down", "Installa", st.installing))}
       ${st.error && !st.installed ? `<p>${esc(st.error)}</p>` : ""}
       ${optSwitch("autoStems", "Separa appena scaricato", "Altrimenti parte quando lo chiedi tu, da Stem.", true)}`,
-    help: () => `${opt("Aggiornamenti", "", "")}<div class="updateBox">${updateBoxHtml()}</div>
+    help: () => `${opt("Aggiornamenti", "", "")}<div class="updateBox"></div>
       <div class="opt col"><b>Scorciatoie</b><div class="keys">${[["Spazio", "Ascolta o ferma"], ["L", "Loop delle battute"], ["M", "Adatta al progetto"], ["F", "Preferito"], ["/", "Cerca"], ["T", "Tap tempo"], ["Canc", "Rimuovi"], ["Esc", "Torna alla libreria"]].map(([k, v]) => `<div><span class="kbd">${k}</span><span>${v}</span></div>`).join("")}</div></div>
       ${opt("Copia la diagnostica", "Versioni, sistema e ultimi errori, senza link né nomi dei tuoi file.", act("diag", "copy", "Copia"))}
       ${opt("Motore di download", `yt-dlp ${esc(eng.ytdlp || "–")}, ffmpeg <span>${eng.ffmpeg ? "trovato" : "non trovato"}</span>. Se YouTube smette di scaricare, di solito basta aggiornarlo.`, `<span class="ctl"><button class="btn small" id="openLog">Apri log</button><button class="btn small" id="update" ${S.engineBusy ? "disabled" : ""}>${S.engineBusy ? "Aggiornamento…" : "Aggiorna motore"}</button></span>`)}
@@ -1646,9 +1666,10 @@ function cleanDiagnostics(d) {
 const STEMS = [["vocals", "Voce"], ["drums", "Batteria"], ["bass", "Basso"], ["other", "Melodia"]];
 function stemsHtml(e) {
   const st = S.stems || {}, ready = e.stemsReady, head = `<div class="pane"><div class="phead"><button class="icon" data-pane="list" title="Indietro" aria-label="Indietro">${ic("back")}</button><h2 class="grow">Stem</h2>${ready ? `<button class="btn small" style="background:var(--light)" data-act="revealstems">${ic("folder", "s")}<span>Mostra i file</span></button>` : ""}</div>`;
-  const meter = (label, pct) => `<div>${esc(label)}</div><div class="meter ${pct < 0 ? "wait" : ""}"><i style="width:${Math.max(0, pct)}%"></i></div>`;
-  if (st.installing) return `${head}${meter(st.label || "Preparo il motore per gli stem…", -1)}<p class="lab" style="margin-top:8px">Puoi continuare a usare BeatGrab.</p></div>`;
-  if (st.running && st.id === e.id) return `${head}${meter(st.label || "Preparo la separazione…", num(st.pct) || 0)}<button class="btn small" style="margin-top:12px;background:var(--light)" data-act="stemscancel">Annulla</button></div>`;
+  // the width is set apart: the same markup stays in place while the bar grows
+  const meter = (label, wait) => `<div>${esc(label)}</div><div class="meter ${wait ? "wait" : ""}"><i ${wait ? "" : `id="stemsPct"`}></i></div>`;
+  if (st.installing) return `${head}${meter(st.label || "Preparo il motore per gli stem…", true)}<p class="lab" style="margin-top:8px">Puoi continuare a usare BeatGrab.</p></div>`;
+  if (st.running && st.id === e.id) return `${head}${meter(st.label || "Preparo la separazione…", false)}<button class="btn small" style="margin-top:12px;background:var(--light)" data-act="stemscancel">Annulla</button></div>`;
   if (!ready) {
     const err = st.error && (st.id === e.id || !st.installed) ? `<p style="margin-bottom:10px">${esc(st.error)}</p>` : "";
     if (!st.installed) return `${head}<p>Voce, batteria, basso e melodia in quattro file separati.</p><p class="lab" style="margin:6px 0 14px">Serve un motore a parte: occupa circa 1 GB e si scarica una volta sola.</p>${err}<button class="btn dark" data-act="stemsinstall">${ic("down")}<span>Installa</span></button></div>`;
@@ -1949,12 +1970,18 @@ function askRemove(e) {
     { label: "Sposta nel Cestino", cls: "dark", run: () => call("remove", e.id, true) },
   ]);
 }
+/* What "Play with FL" is doing, said under the button for as long as it's on. */
+function followText(e) {
+  if (S.sync === "tempo") return `Il progetto è a ${fmtBpm(S.hostBpm)} BPM e il beat no: portalo a tempo qui sotto, poi premi play in FL.`;
+  if (S.sync === "ready") return "Premi play in FL: senti il beat insieme al progetto. Così provi batteria e melodie senza trascinarlo.";
+  if (S.sync === "nogrid" && (S.grid || {}).error && S.grid.id === e.id) return S.grid.error;
+  return "Preparo il beat, un attimo…";
+}
 async function followHost(e) {
   const on = !S.sync || S.sync === "off";
   S.sync = on ? "loading" : "off"; renderBeat();
   if (on && !e.grid) call("findGrid", e.id);
   await call("setSync", on);
-  if (on) toast(S.sync === "tempo" ? "Il beat e il progetto hanno tempi diversi: adatta prima la traccia." : S.sync === "ready" ? "Adesso premi play in FL Studio: il beat parte con il progetto." : e.grid ? "Preparo il beat, un attimo…" : "Cerco le battute, un attimo…", S.sync === "tempo" ? "error" : "ok");
 }
 document.addEventListener("keydown", (ev) => {
   if (ev.target.id === "newTag" && ev.key === "Enter") { const e = selected(); if (e) { addTag(e, ev.target.value); const f = $("#newTag"); if (f) { f.value = ""; f.focus(); } } return; }

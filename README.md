@@ -51,7 +51,7 @@ accounts used this way, so it's off unless you turn it on.
 - A library synced with the beats folder: any audio file you drop there gets analysed. Filter by BPM range, key, Camelot-compatible keys. For Splice samples, pack, loop/one-shot type, genre and tags are read from the sample page and can be used as filters too.
 - Preview inside the plugin, drag bar into FL Studio.
 - Finds the first downbeat, so the beat you drag lands on the grid; cuts 4, 8 or 16 bars, suggests a loop, writes tempo and loop points into it
-- *Follow FL*: the beat plays and stops with the project
+- *Play with FL*: press play in FL Studio and hear the beat with the project, without dragging it in
 - Separates vocals, drums, bass and melody (optional engine, about 1 GB, installed from *Settings > Stems*)
 - Favourites, tags, notes, a licence card with the credits to copy, whole playlists and several links at once
 - Writes BPM, key, producer, link, licence and cover into the files, and names them your way
