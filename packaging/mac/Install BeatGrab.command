@@ -28,7 +28,8 @@ if [ -z "$UV" ]; then
 fi
 export UV_PYTHON_INSTALL_DIR="$APP/python"
 "$UV" venv -q --seed --allow-existing --python 3.12 "$APP/venv"
-"$UV" pip install -q --python "$APP/venv/bin/python" -U "yt-dlp[default,curl-cffi]" librosa numpy soundfile pedalboard imageio-ffmpeg deno
+# Intel Macs: the newest numba has no ready-made build. Take the last one that does, instead of compiling it.
+"$UV" pip install -q --python "$APP/venv/bin/python" --only-binary numba --only-binary llvmlite -U "yt-dlp[default,curl-cffi]" librosa numpy soundfile pedalboard imageio-ffmpeg deno
 cp engine/beatgrab_helper.py "$APP/beatgrab_helper.py"
 
 step "3/3  Check / Controllo"
